@@ -3,21 +3,7 @@ from db import get_db
 import os
 import requests
 
-# Spotify OAuth (Flask-Dance)
-from flask_dance.contrib.spotify import make_spotify_blueprint, spotify
-
 bp = Blueprint("auth", __name__)
-
-# =========================
-# Spotify OAuth Blueprint
-# =========================
-
-spotify_bp = make_spotify_blueprint(
-    client_id=os.getenv("SPOTIFY_OAUTH_CLIENT_ID"),
-    client_secret=os.getenv("SPOTIFY_OAUTH_CLIENT_SECRET"),
-    scope="user-read-email",
-    redirect_url="/login/spotify/authorized"
-)
 
 # =========================
 # Validation

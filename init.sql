@@ -26,3 +26,11 @@ CREATE TABLE IF NOT EXISTS playlist_track (
   FOREIGN KEY (playlist_id) REFERENCES playlist(id),
   UNIQUE (playlist_id, track_id)  
 );
+
+-- 유저 컬럼 추가(OAuth)
+ALTER TABLE users
+ADD COLUMN provider VARCHAR(20) NOT NULL DEFAULT 'local',
+ADD COLUMN provider_id VARCHAR(100) NULL;
+
+ALTER TABLE users
+MODIFY pwd VARCHAR(255) NULL;

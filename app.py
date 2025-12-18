@@ -1,9 +1,15 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
+from flask import Flask, render_template, request, redirect, url_for, session, flash, abort, jsonify
+import requests
 from dotenv import load_dotenv
 from db import get_db
 from spotify import search_tracks, get_tracks_by_ids
 from auth import bp as auth_bp
+from urllib.parse import urlparse, parse_qs
+from math import ceil
+from spotify import search_tracks, get_tracks_by_ids, RateLimitError
+from time import time
+from spotify import SPOTIFY_MARKET
 
 load_dotenv()
 
@@ -18,66 +24,122 @@ def create_app():
             return False
         return True
 
+    
     @app.route("/", methods=["GET", "POST"])
     def index():
+        # --- 무한 스크롤 전용 파라미터/상수 ---
+        API_OFFSET_LIMIT = 1000
+        DEFAULT_PAGE_SIZE = 10
+
+        # PRG: POST -> GET
+        if request.method == "POST":
+            keyword = (request.form.get("keyword") or "").strip()
+            if not keyword:
+                flash("검색어를 입력하세요.")
+                return redirect(url_for("index"))
+            return redirect(url_for("index", keyword=keyword, offset=0))
+
+        # --- 입력 파라미터 ---
+        keyword = (request.args.get("keyword") or "").strip()
+        offset = max(0, request.args.get("offset", default=0, type=int))
+        limit = request.args.get("limit", default=DEFAULT_PAGE_SIZE, type=int)
+        limit = max(1, min(limit, 50))  # Spotify 최대 50
+        is_ajax = (request.args.get("ajax") == "1")
+
+        # --- 공통 응답 기본값 ---
         tracks = []
-        keyword = request.args.get("keyword", "")
-        page = request.args.get("page", default=1, type=int)
-
         playlists = []
+        total = 0
+        has_more = False
+        next_offset = None
+        api_capped = False
+        accessible_total = 0
 
+        # 플레이리스트 드롭다운(최초 렌더에서만 사용)
         if session.get("user_id"):
             conn = get_db()
             try:
                 with conn.cursor() as cur:
                     cur.execute(
                         "SELECT id, playlist_name FROM playlist WHERE user_id=%s ORDER BY id DESC",
-                        (session["user_id"],)
+                        (session["user_id"],),
                     )
                     playlists = cur.fetchall()
             finally:
                 conn.close()
 
-        # POST로 검색하면 → GET으로 redirect
-        if request.method == "POST":
-            keyword = request.form.get("keyword", "").strip()
-            if not keyword:
-                flash("검색어를 입력하세요.")
-                return redirect(url_for("index"))
-            return redirect(url_for("index", keyword=keyword, page=1))
-
         if keyword:
-            limit = 10
-            offset = (page - 1) * limit
             try:
-                result = search_tracks(keyword, limit=limit, offset=offset)
+                # why: Spotify offset cap
+                offset_clamped = min(offset, API_OFFSET_LIMIT)
 
-                tracks_data = result["tracks"]
-                tracks = tracks_data["items"]
+                # 1) 검색
+                tracks, observed_total = search_tracks(keyword, limit=limit, offset=offset_clamped)
 
-                has_next = tracks_data.get("next") is not None
-                has_prev = tracks_data.get("previous") is not None
+                # 2) 정준 total(세션 고정, 단조 증가)
+                canon_key = f"canon::{(keyword or '').strip().lower()}"
+                if session.get("canon_key") != canon_key:
+                    session["canon_key"] = canon_key
+                    session["canon_total"] = 0
+                prev_total = int(session.get("canon_total", 0) or 0)
+                canon_total = max(prev_total, int(observed_total or 0))
+                session["canon_total"] = canon_total
+                total = canon_total
 
+                # 3) 첫 진입(=offset 0)에서 offset=1000 프로브로 더 큰 total 확보(실패 무시)
+                if offset_clamped == 0:
+                    try:
+                        _, t2 = search_tracks(keyword, limit=1, offset=API_OFFSET_LIMIT)
+                        if t2 and t2 > total:
+                            session["canon_total"] = int(t2)
+                            total = int(t2)
+                    except Exception:
+                        pass  # why: 프로브 실패해도 UI는 계속 가야 함
+
+                # 4) next/has_more 계산 (접근 가능 총합 상한 반영)
+                accessible_total = min(int(total or 0), API_OFFSET_LIMIT + limit)
+                api_capped = accessible_total < int(total or 0)
+
+                fetched = len(tracks)
+                has_more = (offset_clamped + fetched) < accessible_total and offset_clamped < API_OFFSET_LIMIT
+                next_offset = (offset_clamped + fetched) if has_more else None
+
+            except RateLimitError as rle:
+                if is_ajax:
+                    # why: 클라이언트가 재시도 제어
+                    return jsonify({"error": "rate_limited", "retry_after": rle.retry_after or "unknown"}), 200
+                flash(f"Spotify 요청이 너무 많습니다. 잠시 후 다시 시도하세요. Retry-After: {rle.retry_after or 'unknown'}초")
             except Exception:
-                flash("Spotify API 호출에 실패했습니다.")
-                tracks = []
-                has_next = False
-                has_prev = False
-        else:
-            tracks = []
-            has_next = False
-            has_prev = False
+                if is_ajax:
+                    return jsonify({"error": "upstream"}), 200
+                flash("Spotify API 호출에 실패했습니다. 잠시 후 다시 시도하세요.")
 
+        # --- AJAX: JSON(무한 스크롤 추가 로드) ---
+        if is_ajax:
+            return jsonify({
+                "items": tracks,            # Spotify 원본 JSON 덩어리 그대로
+                "has_more": has_more,
+                "next_offset": next_offset,
+                "total": int(total or 0),
+                "api_capped": api_capped,
+                "accessible_total": accessible_total,
+            })
+
+        # --- 최초 렌더: 초기 배치 + 무한 스크롤 상태값 전달 ---
         return render_template(
             "index.html",
             tracks=tracks,
             keyword=keyword,
             playlists=playlists,
-            page=page,
-            has_next=has_next,
-            has_prev=has_prev
+            total=total,
+            # 무한 스크롤용 상태
+            limit=limit,
+            next_offset=next_offset,
+            has_more=has_more,
+            # (선택) 배지
+            api_capped=api_capped,
+            accessible_total=accessible_total,
         )
-
 
     @app.route("/playlist")
     def my_playlists():
@@ -254,9 +316,103 @@ def create_app():
     def notfound(_):
         return render_template("error.html", code=404, message="페이지를 찾을 수 없습니다."), 404
 
+    @app.get("/go/ytmusic")
+    def go_ytmusic():
+        spotify_url = (request.args.get("spotify_url") or "").strip()
+        if not spotify_url:
+            return redirect("https://www.google.com/")  # 🟢 추가: fallback
+
+        # (선택) 간단한 검증 - 원치 않으면 제거 가능
+        if "open.spotify.com" not in spotify_url:
+            return redirect("https://www.google.com/")  # 🟢 추가: fallback
+
+        try:
+            r = requests.get(
+                "https://api.song.link/v1-alpha.1/links",
+                params={
+                    "url": spotify_url,
+                    "userCountry": "KR",  # 🟢 추가: 한국 기준 매핑(원하면 제거/변경)
+                },
+                timeout=10,
+            )
+            r.raise_for_status()
+            data = r.json()
+
+            links = data.get("linksByPlatform") or {}
+
+            # 1순위: YouTube Music
+            ytm = (links.get("youtubeMusic") or {}).get("url")
+            if ytm:
+                return redirect(ytm)
+
+            # 2순위: 일반 YouTube 링크라도 있으면 이동
+            yt = (links.get("youtube") or {}).get("url")
+            if yt:
+                return redirect(yt)
+
+            # 3순위: song.link 페이지(플랫폼 선택 가능)
+            page = data.get("pageUrl")
+            if page:
+                return redirect(page)
+
+        except Exception:
+            pass
+
+        # 최종 fallback: YouTube Music 홈(또는 검색 URL로 바꿔도 됨)
+        return redirect("https://www.google.com/")
+
+    @app.get("/api/resolve/youtube-video")
+    def resolve_youtube_video():
+        """
+        WHY: 클라이언트가 429(레이트리밋) 여부를 식별할 수 있도록
+        Odesli 응답 코드를 그대로 전달하고 Retry-After를 JSON/헤더에 반영
+        """
+        spotify_url = (request.args.get("spotify_url") or "").strip()
+        if not spotify_url:
+            return jsonify({"videoId": None, "error": "bad_request"}), 400
+
+        try:
+            r = requests.get(
+                "https://api.song.link/v1-alpha.1/links",
+                params={"url": spotify_url, "userCountry": "KR"},
+                timeout=10,
+            )
+        except requests.RequestException:
+            return jsonify({"videoId": None, "error": "network"}), 502
+
+        # Pass-through non-2xx statuses
+        if not (200 <= r.status_code < 300):
+            # Best effort JSON
+            retry_after = r.headers.get("Retry-After")
+            payload = {"videoId": None, "error": "upstream", "status": r.status_code}
+            if retry_after:
+                payload["retryAfter"] = retry_after
+            return jsonify(payload), r.status_code
+
+        try:
+            data = r.json()
+        except ValueError:
+            return jsonify({"videoId": None, "error": "bad_json"}), 502
+
+        links = (data.get("linksByPlatform") or {})
+        cand = ((links.get("youtubeMusic") or {}).get("url")) or ((links.get("youtube") or {}).get("url"))
+        if not cand:
+            return jsonify({"videoId": None, "error": "no_mapping"}), 200
+
+        u = urlparse(cand)
+        video_id = None
+        if "youtu.be" in u.netloc:
+            video_id = u.path.lstrip("/") or None
+        else:
+            qs = parse_qs(u.query)
+            video_id = (qs.get("v") or [None])[0]
+
+        return jsonify({"videoId": video_id}), 200
+
+
     return app
 
 app = create_app()
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+if __name__ == "__main__":
+    app.run(host='0.0.0.0', port=5000,debug=True)
