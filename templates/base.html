@@ -10,21 +10,20 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo">♪</span>
-      <a class="brand-name" href="{{ url_for('index') }}">Playlist Share</a>
+      <a class="brand-name" href="{{ url_for('index') }}">Seven Playlist</a>
     </div>
     <nav class="nav">
-      <a href="{{ url_for('share') }}">공유</a>
+      <a href="{{ url_for('share') }}">Share</a>
       {% if session.get('user_id') %}
         <a href="{{ url_for('my_playlists') }}">내 플레이리스트</a>
         <span class="user">👤 {{ session.get('username') }}</span>
-        <a class="btn ghost" href="{{ url_for('auth.logout') }}">로그아웃</a>
+        <a class="btn ghost" href="{{ url_for('auth.logout') }}">Logout</a>
       {% else %}
-        <a class="btn ghost" href="{{ url_for('auth.login') }}">로그인</a>
-        <a class="btn" href="{{ url_for('auth.register') }}">회원가입</a>
+        <a class="btn ghost" href="{{ url_for('auth.login') }}">Login</a>
+        <a class="btn" href="{{ url_for('auth.register') }}">Sign in</a>
       {% endif %}
     </nav>
   </header>
-
   <main class="container">
     {% with messages = get_flashed_messages() %}
       {% if messages %}
@@ -38,9 +37,5 @@
 
     {% block content %}{% endblock %}
   </main>
-
-  <footer class="footer">
-    <div>Flask · Jinja2 · MariaDB · Spotify Web API(App Token) · Cloudtype</div>
-  </footer>
 </body>
 </html>

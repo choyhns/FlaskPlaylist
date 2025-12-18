@@ -9,12 +9,17 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{
+body {
   margin:0;
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Arial, sans-serif;
-  background: radial-gradient(1200px 500px at 20% 0%, rgba(29,185,84,.18), transparent 60%),
-              radial-gradient(900px 450px at 90% 10%, rgba(88,101,242,.18), transparent 55%),
-              var(--bg);
+
+  background:
+    radial-gradient(1200px 600px at 20% 0%, rgba(29,185,84,.22), transparent 70%),
+    radial-gradient(900px 600px at 90% 10%, rgba(88,101,242,.20), transparent 75%),
+    linear-gradient(180deg, rgba(11,15,25,.95), rgba(11,15,25,1)),
+    var(--bg);
+
+  background-attachment: fixed;
   color:var(--text);
 }
 a{color:inherit}
@@ -204,3 +209,55 @@ h2{margin:0 0 10px;font-size:20px}
 }
 
 /* 로그인 / 회원가입 */
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #111;
+  color: #fff;
+}
+
+.ctrl {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.ctrl:hover {
+  color: #1db954;
+}
+
+.track-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  min-width: 140px;
+}
+
+.track-info .artist {
+  font-size: 11px;
+  color: #bbb;
+}
+
+.progress {
+  flex: 1;
+}
+
+.top-player {
+  position: sticky;
+  top: 56px; /* header 높이에 맞게 */
+  z-index: 100;
+}
+
+.bottom-player-fixed {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  border-top: 1px solid #222;
+}
