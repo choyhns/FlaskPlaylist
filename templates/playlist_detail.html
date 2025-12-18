@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set title = "플레이리스트 상세" %}
+{% block content %}
+<section class="card">
+  <div class="row space-between wrap">
+    <div>
+      <h1>{{ playlist.playlist_name }}</h1>
+      <div class="muted">작성자: {{ playlist.username }} · 상태: {{ "공개" if playlist.is_open else "비공개" }}</div>
+    </div>
+
+    {% if is_owner %}
+    <form method="post" action="{{ url_for('toggle_open', playlist_id=playlist.id) }}">
+      <button class="btn ghost" type="submit">
+        {{ "비공개로 전환" if playlist.is_open else "공개로 전환" }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="muted small">
+    트랙 추가는 홈(검색)에서 가능해요. (검색 결과 → 플레이리스트 선택 → 추가)
+  </div>
+</section>
+
+<section class="card">
+  <h2>트랙 목록</h2>
+  {% if tracks %}
+    <div class="grid">
+      {% for t in tracks %}
+        <div class="track">
+          <div class="track-main">
+            {% if t.album.images and t.album.images|length > 0 %}
+              <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
+            {% else %}
+              <div class="cover placeholder"></div>
+            {% endif %}
+            <div class="meta">
+              <div class="title">{{ t.name }}</div>
+              <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
+              <div class="muted small">{{ t.album.name if t.album else "" }}</div>
+            </div>
+          </div>
+
+          <div class="track-actions">
+            <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
+            <a class="btn ghost small" target="_blank"
+               href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}">
+              YouTube
+            </a>
+
+            {% if is_owner %}
+            <form method="post" action="{{ url_for('remove_track', playlist_id=playlist.id) }}">
+              <input type="hidden" name="track_id" value="{{ t.id }}">
+              <button class="btn danger small" type="submit">삭제</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">아직 트랙이 없습니다. 홈에서 검색 후 추가해보세요.</p>
+  {% endif %}
+</section>
+{% endblock %}

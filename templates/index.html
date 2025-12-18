@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% set title = "홈 - 트랙 검색" %}
+
+{% block content %}
+<section class="card">
+  <h1>트랙 검색</h1>
+  <p class="muted">
+    Spotify App Token 방식으로 트랙을 검색합니다 (사용자 Spotify 로그인 불필요).
+  </p>
+
+  <form class="row" method="post" action="{{ url_for('index') }}">
+    <input
+      class="input"
+      name="keyword"
+      placeholder="예: 아이유, Nmixx, Coldplay ..."
+      value="{{ keyword }}"
+    />
+    <button class="btn" type="submit">검색</button>
+  </form>
+</section>
+
+{% if tracks %}
+<section class="card">
+  <h2>검색 결과</h2>
+
+  <div class="grid">
+    {% for t in tracks %}
+    <div class="track">
+      <div class="track-main">
+        {% if t.album and t.album.images and t.album.images|length > 0 %}
+          <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
+        {% else %}
+          <div class="cover placeholder"></div>
+        {% endif %}
+
+        <div class="meta">
+          <div class="title">{{ t.name }}</div>
+          <div class="artist">
+            {{ t.artists[0].name if t.artists else "Unknown" }}
+          </div>
+          <div class="muted small">
+            {{ t.album.name if t.album else "" }}
+          </div>
+        </div>
+      </div>
+
+      <div class="track-actions">
+        <a
+          class="btn ghost small"
+          target="_blank"
+          href="{{ t.external_urls.spotify }}"
+        >
+          Spotify
+        </a>
+
+        {% if session.get('user_id') %}
+          <form method="post" action="{{ url_for('add_track') }}" class="row">
+            <input type="hidden" name="track_id" value="{{ t.id }}">
+
+            <select name="playlist_id" class="select" required>
+              <option value="" disabled selected>
+                추가할 플레이리스트 선택
+              </option>
+              {% for p in playlists %}
+                <option value="{{ p.id }}">{{ p.playlist_name }}</option>
+              {% endfor %}
+            </select>
+
+            <button class="btn small" type="submit">추가</button>
+          </form>
+        {% else %}
+          <div class="muted small">
+            로그인하면 플레이리스트에 추가할 수 있어요.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ===== 페이징 버튼 ===== #}
+  <div class="pagination" style="margin-top: 24px; text-align: center;">
+    {% if has_prev %}
+      <a class="btn ghost small"
+        href="{{ url_for('index', keyword=keyword, page=page-1) }}">
+        이전
+      </a>
+    {% endif %}
+
+    <span class="btn small">{{ page }}</span>
+
+    {% if has_next %}
+      <a class="btn ghost small"
+        href="{{ url_for('index', keyword=keyword, page=page+1) }}">
+        다음
+      </a>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

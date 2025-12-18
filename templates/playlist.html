@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set title = "내 플레이리스트" %}
+{% block content %}
+<section class="card">
+  <h1>내 플레이리스트</h1>
+
+  <form method="post" action="{{ url_for('create_playlist') }}" class="row">
+    <input class="input" name="name" placeholder="새 플레이리스트 이름" required />
+    <button class="btn" type="submit">생성</button>
+  </form>
+
+  {% if playlists %}
+    <div class="table">
+      <div class="thead">
+        <div>이름</div><div>공개</div><div>트랙</div><div>이동</div>
+      </div>
+      {% for p in playlists %}
+      <div class="trow">
+        <div class="strong">{{ p.playlist_name }}</div>
+        <div>{{ "공개" if p.is_open else "비공개" }}</div>
+        <div>{{ p.track_count }}</div>
+        <div><a class="btn ghost small" href="{{ url_for('playlist_detail', playlist_id=p.id) }}">상세</a></div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">아직 플레이리스트가 없습니다. 위에서 생성해보세요.</p>
+  {% endif %}
+</section>
+{% endblock %}

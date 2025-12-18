@@ -1,0 +1,9 @@
+Flask==3.0.3
+PyMySQL==1.1.1
+requests==2.32.3
+python-dotenv==1.0.1
+cachetools==5.5.0
+gunicorn==22.0.0
+
+# OAuth
+flask-dance==7.0.0

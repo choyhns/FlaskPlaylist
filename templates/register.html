@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set title = "회원가입" %}
+{% block content %}
+<section class="card narrow">
+  <h1>회원가입</h1>
+  <form method="post" class="stack">
+    <label class="label">아이디 (3~30자)</label>
+      <div class="row gap-sm">
+        <input class="input" name="username" id="username" placeholder="아이디" />
+        <button type="button" class="btn ghost small" onclick="checkUsername()">
+          중복확인
+        </button>
+      </div>
+      <p id="check-msg" class="form-msg"></p>
+      <script>
+        async function checkUsername() {
+          const username = document.getElementById("username").value.trim()
+          const msg = document.getElementById("check-msg")
+
+          if (!username) {
+            msg.textContent = "아이디를 입력해주세요."
+            msg.className = "form-msg err"
+            return
+          }
+
+          const res = await fetch("/check-username", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ username })
+          })
+
+          const data = await res.json()
+          msg.textContent = data.msg
+          msg.className = "form-msg " + (data.ok ? "ok" : "err")
+        }
+        </script>
+    <label class="label">비밀번호 (4자 이상)</label>
+    <input class="input" name="pwd" type="password" placeholder="비밀번호" required />
+    <button class="btn" type="submit">가입하기</button>
+    <div class="muted small">이미 계정이 있나요? <a href="{{ url_for('auth.login') }}">로그인</a></div>
+  </form>
+</section>
+{% endblock %}

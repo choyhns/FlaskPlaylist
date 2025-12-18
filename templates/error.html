@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% set title = "오류" %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ code }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="btn" href="{{ url_for('index') }}">홈으로</a>
+</section>
+{% endblock %}

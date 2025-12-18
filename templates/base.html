@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ title or "Playlist App" }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">♪</span>
+      <a class="brand-name" href="{{ url_for('index') }}">Playlist Share</a>
+    </div>
+    <nav class="nav">
+      <a href="{{ url_for('share') }}">공유</a>
+      {% if session.get('user_id') %}
+        <a href="{{ url_for('my_playlists') }}">내 플레이리스트</a>
+        <span class="user">👤 {{ session.get('username') }}</span>
+        <a class="btn ghost" href="{{ url_for('auth.logout') }}">로그아웃</a>
+      {% else %}
+        <a class="btn ghost" href="{{ url_for('auth.login') }}">로그인</a>
+        <a class="btn" href="{{ url_for('auth.register') }}">회원가입</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="toast">
+          {% for m in messages %}
+            <div class="toast-item">{{ m }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div>Flask · Jinja2 · MariaDB · Spotify Web API(App Token) · Cloudtype</div>
+  </footer>
+</body>
+</html>

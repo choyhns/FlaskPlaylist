@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% set title = "공유 페이지" %}
+{% block content %}
+<section class="card">
+  <h1>공개 플레이리스트</h1>
+  <p class="muted">공개(is_open=1)로 설정된 플레이리스트만 노출됩니다.</p>
+
+  {% if playlists %}
+    <div class="table">
+      <div class="thead">
+        <div>플레이리스트</div><div>작성자</div><div>트랙</div><div>보기</div>
+      </div>
+      {% for p in playlists %}
+      <div class="trow">
+        <div class="strong">{{ p.playlist_name }}</div>
+        <div>{{ p.username }}</div>
+        <div>{{ p.track_count }}</div>
+        <div><a class="btn ghost small" href="{{ url_for('playlist_detail', playlist_id=p.id) }}">상세</a></div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">아직 공개된 플레이리스트가 없습니다.</p>
+  {% endif %}
+</section>
+{% endblock %}
