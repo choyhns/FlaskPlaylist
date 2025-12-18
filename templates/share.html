@@ -6,17 +6,32 @@
   <p class="muted">공개(is_open=1)로 설정된 플레이리스트만 노출됩니다.</p>
 
   {% if playlists %}
-    <div class="table">
-      <div class="thead">
-        <div>플레이리스트</div><div>작성자</div><div>트랙</div><div>보기</div>
-      </div>
+    <div class="pl-grid">
       {% for p in playlists %}
-      <div class="trow">
-        <div class="strong">{{ p.playlist_name }}</div>
-        <div>{{ p.username }}</div>
-        <div>{{ p.track_count }}</div>
-        <div><a class="btn ghost small" href="{{ url_for('playlist_detail', playlist_id=p.id) }}">상세</a></div>
-      </div>
+        <a class="pl-card-link"
+           href="{{ url_for('playlist_detail', playlist_id=p.id) }}"
+           aria-label="{{ p.playlist_name }} 상세 보기">
+          <article class="pl-card">
+            <div class="pl-covers">
+              {% set imgs = p.preview_images or [] %}
+              {% for i in range(4) %}
+                {% if imgs|length > i and imgs[i] %}
+                  <img class="pl-cover" src="{{ imgs[i] }}" alt="앨범 커버" loading="lazy">
+                {% else %}
+                  <div class="pl-cover placeholder"></div>
+                {% endif %}
+              {% endfor %}
+            </div>
+
+            <div class="pl-info">
+              <div class="pl-name">{{ p.playlist_name }}</div>
+              <div class="pl-meta">
+                <span class="strong">{{ p.username }}</span>
+                <span class="pl-badge">{{ p.track_count }} tracks</span>
+              </div>
+            </div>
+          </article>
+        </a>
       {% endfor %}
     </div>
   {% else %}

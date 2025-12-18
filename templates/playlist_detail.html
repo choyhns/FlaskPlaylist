@@ -8,13 +8,92 @@
       <div class="muted">작성자: {{ playlist.username }} · 상태: {{ "공개" if playlist.is_open else "비공개" }}</div>
     </div>
 
-    {% if is_owner %}
-    <form method="post" action="{{ url_for('toggle_open', playlist_id=playlist.id) }}">
-      <button class="btn ghost" type="submit">
-        {{ "비공개로 전환" if playlist.is_open else "공개로 전환" }}
-      </button>
-    </form>
-    {% endif %}
+  {% if is_owner %}
+    <details class="menu" id="plMenu">
+      <summary class="icon-btn" aria-label="플레이리스트 메뉴" title="메뉴">⋯</summary>
+
+      <div class="menu-panel" role="menu">
+        <!-- 공개/비공개 전환 (기존 라우트 그대로 사용) -->
+        <form method="post" action="{{ url_for('toggle_open', playlist_id=playlist.id) }}">
+          <button class="menu-item" type="submit" role="menuitem">
+            {{ "비공개로 전환" if playlist.is_open else "공개로 전환" }}
+          </button>
+        </form>
+
+        <!-- 이름 변경 (모달 열기) -->
+        <button type="button" class="menu-item" id="openRenameDialog" role="menuitem">
+          플레이리스트 이름 변경
+        </button>
+
+        <!-- 삭제 -->
+        <form method="post"
+              action="{{ url_for('delete_playlist', playlist_id=playlist.id) }}"
+              onsubmit="return confirm('정말 삭제할까요? (트랙도 함께 삭제됩니다)');">
+          <button class="menu-item danger" type="submit" role="menuitem">
+            삭제
+          </button>
+        </form>
+      </div>
+    </details>
+
+    <!-- ✅ 이름 변경 모달 -->
+    <dialog class="modal" id="renameDialog" aria-labelledby="renameDialogTitle">
+      <form method="post" action="{{ url_for('rename_playlist', playlist_id=playlist.id) }}" class="stack">
+        <div class="row space-between wrap">
+          <h2 id="renameDialogTitle" style="margin:0;">플레이리스트 이름 변경</h2>
+          <button type="button" class="btn ghost small" id="closeRenameDialog">닫기</button>
+        </div>
+
+        <div class="stack">
+          <label class="label" for="renameName">이름</label>
+          <input class="input" id="renameName" name="name"
+                value="{{ playlist.playlist_name }}" required maxlength="255" autocomplete="off" />
+        </div>
+
+        <div class="row space-between wrap">
+          <button type="button" class="btn ghost" id="cancelRenameDialog">취소</button>
+          <button class="btn" type="submit">저장</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      (function () {
+        const menu = document.getElementById("plMenu");
+        const openBtn = document.getElementById("openRenameDialog");
+        const dialog = document.getElementById("renameDialog");
+        const closeBtn = document.getElementById("closeRenameDialog");
+        const cancelBtn = document.getElementById("cancelRenameDialog");
+        const input = document.getElementById("renameName");
+
+        if (!menu || !openBtn || !dialog) return;
+
+        // 메뉴 바깥 클릭하면 닫기
+        document.addEventListener("click", (e) => {
+          if (menu.open && !menu.contains(e.target)) menu.open = false;
+        });
+
+        openBtn.addEventListener("click", () => {
+          menu.open = false;
+          dialog.showModal();
+          setTimeout(() => input && input.focus(), 0);
+        });
+
+        const close = () => dialog.close();
+        closeBtn && closeBtn.addEventListener("click", close);
+        cancelBtn && cancelBtn.addEventListener("click", close);
+
+        // 모달 바깥 클릭 닫기
+        dialog.addEventListener("click", (e) => {
+          const rect = dialog.getBoundingClientRect();
+          const inDialog = rect.top <= e.clientY && e.clientY <= rect.bottom &&
+                          rect.left <= e.clientX && e.clientX <= rect.right;
+          if (!inDialog) dialog.close();
+        });
+      })();
+    </script>
+  {% endif %}
+
   </div>
 
   <div class="muted small">

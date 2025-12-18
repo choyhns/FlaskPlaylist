@@ -2,29 +2,107 @@
 {% set title = "내 플레이리스트" %}
 {% block content %}
 <section class="card">
-  <h1>내 플레이리스트</h1>
 
-  <form method="post" action="{{ url_for('create_playlist') }}" class="row">
-    <input class="input" name="name" placeholder="새 플레이리스트 이름" required />
-    <button class="btn" type="submit">생성</button>
-  </form>
+  <div class="row space-between wrap">
+    <h1 style="margin:0;">내 플레이리스트</h1>
+    <button type="button" class="btn" id="openCreateDialog">+ 생성</button>
+  </div>
+
+  <!-- ✅ 생성 모달 -->
+  <dialog class="modal" id="createDialog" aria-labelledby="createDialogTitle">
+    <form method="post" action="{{ url_for('create_playlist') }}" class="stack">
+      <div class="row space-between wrap">
+        <h2 id="createDialogTitle" style="margin:0;">플레이리스트 생성</h2>
+        <button type="button" class="btn ghost small" id="closeCreateDialog">닫기</button>
+      </div>
+
+      <div class="stack">
+        <label class="label" for="plName">플레이리스트 이름</label>
+        <input
+          class="input"
+          id="plName"
+          name="name"
+          placeholder="예: 출근길 플레이리스트"
+          required
+          maxlength="40"
+          autocomplete="off"
+        />
+        <div class="muted small">이름은 최대 40자까지 입력할 수 있어요.</div>
+      </div>
+
+      <div class="row space-between wrap">
+        <button type="button" class="btn ghost" id="cancelCreateDialog">취소</button>
+        <button class="btn" type="submit">생성</button>
+      </div>
+    </form>
+  </dialog>
 
   {% if playlists %}
-    <div class="table">
-      <div class="thead">
-        <div>이름</div><div>공개</div><div>트랙</div><div>이동</div>
-      </div>
+    <div class="pl-grid">
       {% for p in playlists %}
-      <div class="trow">
-        <div class="strong">{{ p.playlist_name }}</div>
-        <div>{{ "공개" if p.is_open else "비공개" }}</div>
-        <div>{{ p.track_count }}</div>
-        <div><a class="btn ghost small" href="{{ url_for('playlist_detail', playlist_id=p.id) }}">상세</a></div>
-      </div>
+        <a class="pl-card-link"
+           href="{{ url_for('playlist_detail', playlist_id=p.id) }}"
+           aria-label="{{ p.playlist_name }} 상세 보기">
+          <article class="pl-card">
+            <div class="pl-covers">
+              {% set imgs = p.preview_images or [] %}
+              {% for i in range(4) %}
+                {% if imgs|length > i and imgs[i] %}
+                  <img class="pl-cover" src="{{ imgs[i] }}" alt="앨범 커버" loading="lazy">
+                {% else %}
+                  <div class="pl-cover placeholder"></div>
+                {% endif %}
+              {% endfor %}
+            </div>
+
+            <div class="pl-info">
+              <div class="pl-name">{{ p.playlist_name }}</div>
+              <div class="pl-meta">
+                <span class="strong">{{ p.username }}</span>
+                <span class="pl-badge">{{ "공개" if p.is_open else "비공개" }}</span>
+                <span class="pl-badge">{{ p.track_count }} tracks</span>
+              </div>
+            </div>
+          </article>
+        </a>
       {% endfor %}
     </div>
   {% else %}
-    <p class="muted">아직 플레이리스트가 없습니다. 위에서 생성해보세요.</p>
+    <p class="muted">아직 플레이리스트가 없습니다. 생성해보세요.</p>
   {% endif %}
+
 </section>
+
+<script>
+  (function () {
+    const dialog = document.getElementById("createDialog");
+    const openBtn = document.getElementById("openCreateDialog");
+    const closeBtn = document.getElementById("closeCreateDialog");
+    const cancelBtn = document.getElementById("cancelCreateDialog");
+    const input = document.getElementById("plName");
+
+    if (!dialog || !openBtn) return;
+
+    openBtn.addEventListener("click", () => {
+      dialog.showModal();
+      // 모달 뜨면 입력창 포커스 + 기존 값 비우기
+      input.value = "";
+      setTimeout(() => input.focus(), 0);
+    });
+
+    const close = () => dialog.close();
+
+    closeBtn?.addEventListener("click", close);
+    cancelBtn?.addEventListener("click", close);
+
+    // 바깥(백드롭) 클릭 시 닫기
+    dialog.addEventListener("click", (e) => {
+      const rect = dialog.getBoundingClientRect();
+      const inDialog =
+        rect.top <= e.clientY && e.clientY <= rect.bottom &&
+        rect.left <= e.clientX && e.clientX <= rect.right;
+      if (!inDialog) dialog.close();
+    });
+  })();
+</script>
 {% endblock %}
