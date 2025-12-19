@@ -114,7 +114,7 @@
               <option value="{{ p.id }}" >{{ p.playlist_name }}</option>
             {% endfor %}
           </select>
-          <button type="button" class="btn ghost small js-global-play"
+          <button type="button" class="btn ghost small js-global-play" style="width:50px"
             data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
             data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
             data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶</button>
@@ -132,28 +132,85 @@
   // Infinite Scroll
   const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
   const PLAYLISTS = {{ (playlists or [])|tojson }};
-  const grid = document.getElementById('grid');
-  const sentinel = document.getElementById('sentinel');
-  const loader = document.getElementById('loader');
-  const noMore = document.getElementById('nomore');
 
-  const STATE = {
-    keyword: {{ (keyword or '')|tojson }},
-    offset: {{ next_offset if next_offset is not none else 0 }},
-    limit: {{ limit if limit else 10 }},
-    hasMore: {{ 'true' if has_more else 'false' }},
-    loading: false
-  };
+  (function () {
+    function initInfiniteScroll() {
+      const grid = document.getElementById('grid');
+      const sentinel = document.getElementById('sentinel');
+      const loader = document.getElementById('loader');
+      const noMore = document.getElementById('nomore');
+
+      if (!grid || !sentinel) return;
+
+      const STATE = {
+        keyword: {{ (keyword or '')|tojson }},
+        offset: {{ next_offset if next_offset is not none else 0 }},
+        limit: {{ limit if limit else 10 }},
+        hasMore: {{ 'true' if has_more else 'false' }},
+        loading: false
+      };
+
+      async function loadMore() {
+        if (STATE.loading || !STATE.hasMore) return;
+        STATE.loading = true;
+        loader && (loader.style.display = 'block');
+
+        try {
+          const url = `/?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
+          const res = await fetch(url);
+          const data = await res.json();
+
+          if (Array.isArray(data.items)) {
+            grid.insertAdjacentHTML(
+              'beforeend',
+              data.items.map(window.renderTrack).join('')
+            );
+
+            STATE.hasMore = !!data.has_more;
+            STATE.offset = data.next_offset ?? STATE.offset;
+
+            if (!STATE.hasMore) {
+              observer.disconnect();
+              noMore && (noMore.style.display = 'block');
+            }
+          }
+        } catch (e) {
+          console.warn(e);
+        } finally {
+          loader && (loader.style.display = 'none');
+          STATE.loading = false;
+        }
+      }
+
+      const observer = new IntersectionObserver(
+        entries => entries.some(e => e.isIntersecting) && loadMore(),
+        { rootMargin: '800px 0px' }
+      );
+
+      observer.observe(sentinel);
+    }
+
+    // ✅ 최초 페이지 로드 (DOMContentLoaded 또는 즉시)
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initInfiniteScroll);
+    } else {
+      initInfiniteScroll();
+    }
+
+    // ✅ PJAX 이후 다시 실행
+    window.addEventListener('pjax:complete', initInfiniteScroll);
+  })();
 
   function playlistOptionsHtml() {
     return (PLAYLISTS || []).map(p => `<option value="${p.id}">${p.playlist_name}</option>`).join('');
   }
-  function renderTrack(t) {
+  
+  window.renderTrack = function renderTrack(t) {
     const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
     const album = (t.album && t.album.name) ? t.album.name : '';
     const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
-    const coverSmall = images.length ? images[images.length - 1].url : null; // 보이는 썸네일(작게)
-    const coverLarge = images.length ? images[0].url : null;                 // 큐/모달용(크게)
+    const coverSmall = images.length ? images[images.length - 1].url : null;
+    const coverLarge = images.length ? images[0].url : null;
     const ytq = encodeURIComponent(`${t.name} ${artist}`);
     const addForm = IS_AUTH
       ? `<form method="post" action="{{ url_for('add_track') }}" class="row">
@@ -204,35 +261,6 @@
         </div>
       </div>`;
   }
-
-  async function loadMore() {
-    if (STATE.loading || !STATE.hasMore) return;
-    STATE.loading = true;
-    loader.style.display = 'block';
-    try {
-      const url = `/?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data && Array.isArray(data.items)) {
-        const html = data.items.map(renderTrack).join('');
-        grid.insertAdjacentHTML('beforeend', html);
-        STATE.hasMore = !!data.has_more;
-        STATE.offset = data.next_offset ?? STATE.offset;
-        if (!STATE.hasMore) { if (observer) observer.disconnect(); noMore.style.display = 'block'; }
-      } else if (data && data.error === 'rate_limited') {
-        const retry = parseInt(data.retry_after || '2', 10) * 1000;
-        setTimeout(() => { STATE.loading = false; loadMore(); }, isNaN(retry) ? 2000 : retry);
-        return;
-      }
-    } catch (e) {
-      console.warn('loadMore failed', e);
-    } finally {
-      loader.style.display = 'none';
-      STATE.loading = false;
-    }
-  }
-  const observer = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '800px 0px' });
-  if (sentinel && STATE.hasMore) observer.observe(sentinel);
 </script>
 
 <style>

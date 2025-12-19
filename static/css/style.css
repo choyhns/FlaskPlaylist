@@ -581,3 +581,44 @@ h2{margin:0 0 10px;font-size:20px}
 @media (max-width: 760px){
   .tile-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.scroll-top-btn {
+  position: fixed !important;
+  right: 20px;
+  bottom: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+
+  /* 딥그린 */
+  background: rgba(22, 120, 70, 0.85);
+  color: #eafff2;
+  border: 1px solid rgba(80, 200, 140, 0.35);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 300;
+
+  /* 번짐 제거 핵심 */
+  box-shadow:
+    0 6px 16px rgba(0,0,0,.35);
+
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease, background .2s ease;
+}
+
+.scroll-top-btn.show {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.scroll-top-btn:hover {
+  background: rgba(32, 150, 95, 0.9);
+}
