@@ -178,6 +178,41 @@
   <!-- 숨김 YouTube 호스트 -->
   <div id="yt-player-host" class="yt-player-host" aria-hidden="true"></div>
 
+    <nav class="nav">
+      <!-- 공유(사람들) -->
+      <a class="icon-link" href="{{ url_for('share') }}" title="공유" aria-label="공유">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Feather 'users' 스타일 -->
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+      </a>
+
+      {% if session.get('user_id') %}
+        <!-- 내 플레이리스트(헤드셋) -->
+        <a class="icon-link" href="{{ url_for('my_playlists') }}" title="내 플레이리스트" aria-label="내 플레이리스트">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Feather 'headphones' 스타일 -->
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/>
+            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+          </svg>
+        </a>
+
+        <span class="user">👤 {{ session.get('username') }} 님</span>
+        
+        <a class="btn btn-grad ghost" href="{{ url_for('auth.logout') }}">로그아웃</a>
+      {% else %}
+        <a class="btn btn-grad ghost" href="{{ url_for('auth.login') }}">로그인</a>
+        <a class="btn btn-grad ghost primary" href="{{ url_for('auth.register') }}">회원가입</a>
+      {% endif %}
+    </nav>
+  </header>
+
   <!-- Queue Modal -->
   <div id="qm-overlay" class="qm-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="qm-title">
     <div class="qm-modal" role="document">
@@ -225,41 +260,6 @@
       </div>
     </div>
   </div>
-
-    <nav class="nav">
-      <!-- 공유(사람들) -->
-      <a class="icon-link" href="{{ url_for('share') }}" title="공유" aria-label="공유">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <!-- Feather 'users' 스타일 -->
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      </a>
-
-      {% if session.get('user_id') %}
-        <!-- 내 플레이리스트(헤드셋) -->
-        <a class="icon-link" href="{{ url_for('my_playlists') }}" title="내 플레이리스트" aria-label="내 플레이리스트">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <!-- Feather 'headphones' 스타일 -->
-            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
-            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/>
-            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
-          </svg>
-        </a>
-
-        <span class="user">👤 {{ session.get('username') }} 님</span>
-        
-        <a class="btn btn-grad ghost" href="{{ url_for('auth.logout') }}">로그아웃</a>
-      {% else %}
-        <a class="btn btn-grad ghost" href="{{ url_for('auth.login') }}">로그인</a>
-        <a class="btn btn-grad ghost primary" href="{{ url_for('auth.register') }}">회원가입</a>
-      {% endif %}
-    </nav>
-    </header>
 
   <main class="container">
     {% with messages = get_flashed_messages() %}

@@ -23,9 +23,9 @@ body {
   color:var(--text);
 }
 a{color:inherit}
-.container{max-width:1100px;margin:24px auto;padding:0 16px}
+.container{max-width:1100px;margin:24px auto;padding:0 16px;margin-top: 90px;}
 .topbar{
-  position:sticky;top:0;z-index:10;
+  position:fixed;top:0;z-index:10; width: 100%;
   display:flex;align-items:center;justify-content:space-between;
   padding:14px 16px;border-bottom:1px solid var(--line);
   backdrop-filter: blur(10px);

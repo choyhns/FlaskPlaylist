@@ -114,6 +114,10 @@
               <option value="{{ p.id }}" >{{ p.playlist_name }}</option>
             {% endfor %}
           </select>
+          <button type="button" class="btn ghost small js-global-play"
+            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶</button>
           <button class="btn small" type="submit">추가</button>
         </form>
         {% endif %}
