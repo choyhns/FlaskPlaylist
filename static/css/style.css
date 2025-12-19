@@ -582,6 +582,126 @@ h2{margin:0 0 10px;font-size:20px}
   .tile-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* ===== PLX Add-to-Playlist Modal (NO .modal 충돌) ===== */
+body.plx-addpl-lock { overflow: hidden; }
+
+.plx-addpl-backdrop[hidden] { display: none; }
+.plx-addpl-backdrop{
+  position: fixed;
+  inset: 0;
+  z-index: 9999; /* topbar(z-index:10)보다 위로 */
+  display: grid;
+  place-items: center;
+  background: rgba(0,0,0,.55);
+  backdrop-filter: blur(2px);
+}
+
+.plx-addpl-panel{
+  width: min(520px, calc(100% - 32px));
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  background: rgba(17,24,42,.92);
+  color: var(--text);
+  box-shadow: 0 18px 50px rgba(0,0,0,.45);
+}
+
+.plx-addpl-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom: 10px;
+}
+
+.plx-addpl-trackline{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin: 10px 0 14px;
+}
+
+.plx-addpl-cover{
+  width:56px;
+  height:56px;
+  border-radius:12px;
+  object-fit:cover;
+  border:1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.06);
+}
+
+.plx-addpl-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  margin-top: 12px;
+}
+
+/* 타일(섹션) 버튼 줄 */
+.plx-tile-actions{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+
+/* ===== PLX: action layout ===== */
+.plx-actions{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+
+/* ===== PLX: dropdown menu ===== */
+.plx-menu{ position: relative; display:inline-block; }
+.plx-menu-pop{
+  position:absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(17,24,42,.95);
+  box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  z-index: 50;
+  display:none;
+}
+.plx-menu[data-open="1"] .plx-menu-pop{ display:block; }
+
+.plx-menu-item{
+  width:100%;
+  text-align:left;
+  padding: 10px 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor:pointer;
+}
+.plx-menu-item:hover{ background: rgba(255,255,255,.08); }
+
+/* ===== PLX: add-to-playlist dialog (additional only) ===== */
+dialog.modal.plx-addpl-dialog .plx-addpl-trackline{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  margin: 10px 0 14px;
+}
+dialog.modal.plx-addpl-dialog .plx-addpl-cover{
+  width:56px;
+  height:56px;
+  border-radius:12px;
+  object-fit:cover;
+  border:1px solid rgba(255,255,255,.10);
+  background: rgba(255,255,255,.06);
+}
+dialog.modal.plx-addpl-dialog .plx-addpl-actions{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
 .scroll-top-btn {
   position: fixed;
   right: 24px;
