@@ -38,36 +38,42 @@
         <div class="track-actions">
           <a class="btn ghost small" target="_blank" href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}" rel="noopener">YouTube</a>
 
-          <!-- [2025-12-19 13:52:00 KST] 버튼 3종 -->
-          <button type="button" class="btn ghost small js-global-play"
-            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶ 재생</button>
+          <div class="track-actions plx-actions">
 
-          <button type="button" class="btn ghost small js-queue-add" title="현재 재생목록에 추가"
-            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">+ 현재 재생목록</button>
+            <!-- ✅ 여기(plx-actions)에 data-*를 1번만 -->
+            <div class="track-actions plx-actions"
+                data-id="{{ t.id }}"
+                data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}"
+                data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+                data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">
 
-          <button type="button" class="btn ghost small js-queue-next" title="다음에 재생"
-            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">다음에 재생</button>
+            <!-- ▶ 재생 -->
+            <button type="button" class="btn ghost small js-global-play">▶ 재생</button>
 
-          {% if session.get('user_id') %}
-            <form method="post" action="{{ url_for('add_track') }}" class="row">
-              <input type="hidden" name="track_id" value="{{ t.id }}" />
-              <select name="playlist_id" class="select" required>
-                <option value="" disabled selected>추가할 플레이리스트 선택</option>
-                {% for p in playlists %}
-                  <option value="{{ p.id }}">{{ p.playlist_name }}</option>
-                {% endfor %}
-              </select>
-              <button class="btn small" type="submit">추가</button>
-            </form>
-          {% else %}
-            <div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>
-          {% endif %}
+            <!-- (목록) -->
+            <div class="plx-menu" data-open="0">
+              <button type="button" class="btn ghost small plx-menu-btn"
+                      aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+
+              <div class="plx-menu-pop" role="menu">
+                <!-- ✅ 이게 너가 원한 “⋯ 안의 플레이리스트 추가” -->
+                {% if session.get('user_id') %}
+                  <button type="button" class="plx-menu-item js-open-add-modal">플레이리스트에 추가</button>
+                {% endif %}
+
+                <button type="button" class="plx-menu-item js-queue-add">현재 재생목록에 추가</button>
+                <button type="button" class="plx-menu-item js-queue-next">다음에 재생</button>
+              </div>
+            </div>
+
+            <!-- 오른쪽 ‘추가’ 버튼(원하면 유지) -->
+            {% if session.get('user_id') %}
+              <button type="button" class="btn small js-open-add-modal">추가</button>
+            {% else %}
+              <div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>
+            {% endif %}
+          </div>
         </div>
       </div>
     {% endfor %}
@@ -117,7 +123,7 @@
           <button type="button" class="btn ghost small js-global-play"
             data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
             data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶</button>
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶ 재생하기</button>
           <button class="btn small" type="submit">추가</button>
         </form>
         {% endif %}
@@ -128,7 +134,64 @@
   {% endfor %}
 {% endif %}
 
+
+{% if session.get('user_id') %}
+<dialog class="modal plx-addpl-dialog" id="plxAddDialog" aria-labelledby="plxAddDialogTitle">
+  <form method="post" action="{{ url_for('add_track') }}" class="stack" id="plxAddForm">
+    <div class="row space-between wrap">
+      <h2 id="plxAddDialogTitle" style="margin:0;">플레이리스트에 추가</h2>
+      <button type="button" class="btn ghost small" id="plxAddCloseBtn">닫기</button>
+    </div>
+
+    <div class="plx-addpl-trackline">
+      <img id="plxAddCover" class="plx-addpl-cover" alt="cover" style="display:none;">
+      <div>
+        <div class="strong" id="plxAddTitle"></div>
+        <div class="muted small" id="plxAddArtist"></div>
+      </div>
+    </div>
+
+    <input type="hidden" name="track_id" id="plxAddTrackId" value="">
+
+    <div class="stack">
+      <label class="label" for="plxAddPlaylistId">내 플레이리스트</label>
+      <select class="select" name="playlist_id" id="plxAddPlaylistId" required>
+        <option value="" disabled selected>플레이리스트 선택</option>
+        {% for p in playlists %}
+          <option value="{{ p.id }}">{{ p.playlist_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="plx-addpl-actions">
+      <button type="button" class="btn ghost" id="plxAddCancelBtn">취소</button>
+      <button type="submit" class="btn">추가</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
 <script>
+  // ✅ data-* 브릿지: 버튼에 data-*가 없으면, 가장 가까운 .track-actions.plx-actions의 data-*를 복사해줌
+  // (캡처 단계 true => 기존 재생 스크립트보다 먼저 실행되게)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-global-play, .js-queue-add, .js-queue-next, .js-open-add-modal');
+    if (!btn) return;
+
+    // 이미 버튼에 data-id 있으면 그대로 사용
+    if (btn.dataset && btn.dataset.id) return;
+
+    const host = btn.closest('.track-actions.plx-actions');
+    if (!host || !host.dataset) return;
+
+    // 필요한 값만 host -> btn으로 복사
+    if (host.dataset.id) btn.dataset.id = host.dataset.id;
+    if (host.dataset.spotifyUrl) btn.dataset.spotifyUrl = host.dataset.spotifyUrl; // data-spotify-url
+    if (host.dataset.title) btn.dataset.title = host.dataset.title;
+    if (host.dataset.artist) btn.dataset.artist = host.dataset.artist;
+    if (host.dataset.cover) btn.dataset.cover = host.dataset.cover;
+  }, true);
+
   // Infinite Scroll
   const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
   const PLAYLISTS = {{ (playlists or [])|tojson }};
@@ -148,22 +211,24 @@
   function playlistOptionsHtml() {
     return (PLAYLISTS || []).map(p => `<option value="${p.id}">${p.playlist_name}</option>`).join('');
   }
+
   function renderTrack(t) {
     const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
     const album = (t.album && t.album.name) ? t.album.name : '';
     const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
-    const coverSmall = images.length ? images[images.length - 1].url : null; // 보이는 썸네일(작게)
-    const coverLarge = images.length ? images[0].url : null;                 // 큐/모달용(크게)
-    const ytq = encodeURIComponent(`${t.name} ${artist}`);
-    const addForm = IS_AUTH
-      ? `<form method="post" action="{{ url_for('add_track') }}" class="row">
-          <input type="hidden" name="track_id" value="${t.id}" />
-          <select name="playlist_id" class="select" required>
-            <option value="" disabled selected>추가할 플레이리스트 선택</option>
-            ${playlistOptionsHtml()}
-          </select>
-          <button class="btn small" type="submit">추가</button>
-        </form>`
+    const coverSmall = images.length ? images[images.length - 1].url : null;
+    const coverLarge = images.length ? images[0].url : null;
+
+    const dataAttrs = `
+      data-id="${t.id}"
+      data-spotify-url="${t.external_urls?.spotify || ''}"
+      data-title="${t.name}"
+      data-artist="${artist}"
+      data-cover="${coverLarge || coverSmall || ''}"
+    `;
+
+    const addBtn = IS_AUTH
+      ? `<button type="button" class="btn small js-open-add-modal" ${dataAttrs}>추가</button>`
       : `<div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>`;
 
     return `
@@ -176,34 +241,23 @@
             <div class="muted small">${album}</div>
           </div>
         </div>
-        <div class="track-actions">
-          <a class="btn ghost small" target="_blank" href="https://www.youtube.com/results?search_query=${ytq}" rel="noopener">YouTube</a>
 
-          <button type="button" class="btn ghost small js-global-play"
-            data-id="${t.id}"
-            data-spotify-url="${t.external_urls?.spotify || ''}"
-            data-title="${t.name}"
-            data-artist="${artist}"
-            data-cover="${coverLarge || coverSmall || ''}">▶ 재생</button>
+        <div class="track-actions plx-actions">
+          <button type="button" class="btn ghost small js-global-play" ${dataAttrs}>▶ 재생</button>
 
-          <button type="button" class="btn ghost small js-queue-add"
-            data-id="${t.id}"
-            data-spotify-url="${t.external_urls?.spotify || ''}"
-            data-title="${t.name}"
-            data-artist="${artist}"
-            data-cover="${coverLarge || coverSmall || ''}">+ 현재 재생목록</button>
+          <div class="plx-menu" data-open="0">
+            <button type="button" class="btn ghost small plx-menu-btn" aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+            <div class="plx-menu-pop" role="menu">
+              <button type="button" class="plx-menu-item js-queue-add" ${dataAttrs}>현재 재생목록에 추가</button>
+              <button type="button" class="plx-menu-item js-queue-next" ${dataAttrs}>다음에 재생</button>
+            </div>
+          </div>
 
-          <button type="button" class="btn ghost small js-queue-next"
-            data-id="${t.id}"
-            data-spotify-url="${t.external_urls?.spotify || ''}"
-            data-title="${t.name}"
-            data-artist="${artist}"
-            data-cover="${coverLarge || coverSmall || ''}">다음에 재생</button>
-
-          ${addForm}
+          ${addBtn}
         </div>
       </div>`;
   }
+
 
   async function loadMore() {
     if (STATE.loading || !STATE.hasMore) return;
@@ -233,6 +287,116 @@
   }
   const observer = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '800px 0px' });
   if (sentinel && STATE.hasMore) observer.observe(sentinel);
+
+// ===== PLX Dropdown Menu (목록) =====
+(function(){
+  function closeAllMenus(except){
+    document.querySelectorAll('.plx-menu[data-open="1"]').forEach(m => {
+      if (except && m === except) return;
+      m.dataset.open = "0";
+      const btn = m.querySelector('.plx-menu-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const menuBtn = e.target.closest('.plx-menu-btn');
+    if (menuBtn) {
+      const menu = menuBtn.closest('.plx-menu');
+      if (!menu) return;
+
+      const willOpen = menu.dataset.open !== "1";
+      closeAllMenus(menu);
+      menu.dataset.open = willOpen ? "1" : "0";
+      menuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      return;
+    }
+
+    // 메뉴 아이템 클릭 시 닫기(큐 동작은 기존 js-queue-*가 처리)
+    if (e.target.closest('.plx-menu-item')) {
+      closeAllMenus();
+      return;
+    }
+
+    // 바깥 클릭 시 닫기
+    if (!e.target.closest('.plx-menu')) closeAllMenus();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllMenus();
+  });
+})();
+
+
+// ===== PLX Add-to-Playlist Dialog =====
+(function () {
+  const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
+  if (!IS_AUTH) return;
+
+  const dialog = document.getElementById("plxAddDialog");
+  const closeBtn = document.getElementById("plxAddCloseBtn");
+  const cancelBtn = document.getElementById("plxAddCancelBtn");
+
+  const trackId = document.getElementById("plxAddTrackId");
+  const cover = document.getElementById("plxAddCover");
+  const title = document.getElementById("plxAddTitle");
+  const artist = document.getElementById("plxAddArtist");
+  const playlistSel = document.getElementById("plxAddPlaylistId");
+
+  if (!dialog || !trackId || !playlistSel) return;
+
+  function openAddDialog(ds){
+    // ✅ track_id가 없으면 그냥 막아버리기(잘못된 요청 방지)
+    if (!ds || !ds.id) {
+      alert("트랙 정보를 찾지 못했어요. (data-id 누락)");
+      return;
+    }
+
+    trackId.value = ds.id;
+    title.textContent = ds.title || '';
+    artist.textContent = ds.artist || '';
+
+    if (ds.cover) {
+      cover.src = ds.cover;
+      cover.style.display = "";
+    } else {
+      cover.removeAttribute("src");
+      cover.style.display = "none";
+    }
+
+    playlistSel.selectedIndex = 0;
+
+    if (!dialog.open) dialog.showModal();
+    setTimeout(() => playlistSel.focus(), 0);
+  }
+
+  const close = () => dialog.close();
+
+  closeBtn?.addEventListener("click", close);
+  cancelBtn?.addEventListener("click", close);
+
+  // 추가 버튼 클릭(동적 로딩 포함 이벤트 위임)
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".js-open-add-modal");
+    if (!btn) return;
+    e.preventDefault();
+
+    const host = btn.closest(".track-actions.plx-actions"); // 우리가 data-* 넣은 곳
+    const ds = Object.assign({}, host ? host.dataset : {}, btn.dataset); // host 우선 + btn 덮어쓰기 가능
+
+    openAddDialog(ds);
+  });
+
+  // 바깥(백드롭) 클릭 시 닫기 (playlist.html 방식)
+  dialog.addEventListener("click", (e) => {
+    const rect = dialog.getBoundingClientRect();
+    const inDialog =
+      rect.top <= e.clientY && e.clientY <= rect.bottom &&
+      rect.left <= e.clientX && e.clientX <= rect.right;
+    if (!inDialog) dialog.close();
+  });
+})();
+
 </script>
 
 <style>
@@ -251,5 +415,6 @@
   .spinner.spinner-mini { width: 14px; height: 14px; display: inline-block; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin-mini .6s linear infinite; vertical-align: -2px; opacity: .9; }
   @keyframes spin-mini { to { transform: rotate(360deg); } }
 </style>
+
 
 {% endblock %}

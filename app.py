@@ -377,64 +377,6 @@ def create_app():
 
         return redirect(url_for("my_playlists"))
 
-
-    @app.route("/playlist/<int:playlist_id>/rename", methods=["POST"])
-    def rename_playlist(playlist_id: int):
-        if not login_required():
-            return redirect(url_for("auth.login"))
-
-        new_name = request.form.get("name", "").strip()
-        if not new_name or len(new_name) > 255:
-            flash("플레이리스트 이름을 1~255자로 입력하세요.")
-            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
-
-        conn = get_db()
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
-                pl = cur.fetchone()
-                if not pl or pl["user_id"] != session["user_id"]:
-                    abort(403)
-
-                cur.execute("UPDATE playlist SET playlist_name=%s WHERE id=%s", (new_name, playlist_id))
-            conn.commit()
-            flash("플레이리스트 이름이 변경되었습니다.")
-        except Exception:
-            conn.rollback()
-            flash("이름 변경에 실패했습니다.")
-        finally:
-            conn.close()
-
-        return redirect(url_for("playlist_detail", playlist_id=playlist_id))
-
-
-    @app.route("/playlist/<int:playlist_id>/delete", methods=["POST"])
-    def delete_playlist(playlist_id: int):
-        if not login_required():
-            return redirect(url_for("auth.login"))
-
-        conn = get_db()
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
-                pl = cur.fetchone()
-                if not pl or pl["user_id"] != session["user_id"]:
-                    abort(403)
-
-                # 연결된 트랙 먼저 삭제 (FK 걸려있을 수 있어서 안전)
-                cur.execute("DELETE FROM playlist_track WHERE playlist_id=%s", (playlist_id,))
-                cur.execute("DELETE FROM playlist WHERE id=%s", (playlist_id,))
-            conn.commit()
-            flash("플레이리스트가 삭제되었습니다.")
-        except Exception:
-            conn.rollback()
-            flash("플레이리스트 삭제에 실패했습니다.")
-            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
-        finally:
-            conn.close()
-
-        return redirect(url_for("my_playlists"))
-
     @app.route("/playlist/add_track", methods=["POST"])
     def add_track():
         if not login_required():
