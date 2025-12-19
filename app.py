@@ -3,7 +3,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 import requests
 from dotenv import load_dotenv
 from db import get_db
-from spotify import search_tracks, get_tracks_by_ids, get_popular_tracks
+from spotify import search_tracks, get_tracks_by_ids, get_popular_tracks,get_tracks_from_playlist_search
 from auth import bp as auth_bp
 from urllib.parse import urlparse, parse_qs
 from math import ceil
@@ -49,18 +49,19 @@ def create_app():
         # --- 공통 응답 기본값 ---
         tracks = []
         playlists = []
-        popular_tracks = []
-        
-        try:
-            popular_tracks = get_popular_tracks(market="KR",limit=20)
-        except Exception as e:
-            print("popular error:",e)
-            
         total = 0
         has_more = False
         next_offset = None
         api_capped = False
         accessible_total = 0
+        
+        popular_tracks = []
+        sections = []
+        
+        try:
+            popular_tracks = get_popular_tracks(market="KR",limit=20)
+        except Exception as e:
+            print("popular error:",e)
 
         # 플레이리스트 드롭다운(최초 렌더에서만 사용)
         if session.get("user_id"):
@@ -75,6 +76,26 @@ def create_app():
             finally:
                 conn.close()
 
+         # ✅ 검색어 없을 때(=메인 초기화면)만 주제/인기 로드
+        if not keyword and not is_ajax:
+            # (A) 주제 섹션들
+            TOPICS = [
+                {"slug": "trending_kr", "title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"], "limit": 8},
+                {"slug": "top50_kr", "title": "Top 50 - Korea", "queries": ["Top 50 - South Korea", "Top 50"], "limit": 8},
+                {"slug": "today_hits", "title": "Today's Top Hits", "queries": ["Today's Top Hits"], "limit": 8},
+                {"slug": "kpop", "title": "K-Pop 핫트랙", "queries": ["K-Pop ON!", "Kpop"], "limit": 8},
+            ]
+
+            for t in TOPICS:
+                try:
+                    items = get_tracks_from_playlist_search(
+                        t["queries"], market="KR", limit=t["limit"], cache_key_prefix=t["slug"]
+                    )
+                except Exception as e:
+                    print("topic error:", t["slug"], e)
+                    items = []
+                sections.append({"slug": t["slug"], "title": t["title"], "tracks": items})
+                
         if keyword:
             try:
                 # why: Spotify offset cap
@@ -146,6 +167,8 @@ def create_app():
             # (선택) 배지
             api_capped=api_capped,
             accessible_total=accessible_total,
+            popular_tracks=popular_tracks,
+            sections=sections
         )
 
     @app.route("/playlist")
@@ -221,6 +244,7 @@ def create_app():
             p["preview_images"] = urls[:4]
 
         return render_template("playlist.html", playlists=playlists)
+
 
     @app.route("/playlist/create", methods=["POST"])
     def create_playlist():
@@ -570,7 +594,21 @@ def create_app():
 
         return jsonify({"videoId": video_id}), 200
 
+    @app.route("/topic/<slug>")
+    def topic_more(slug):
+        TOPIC_MAP = {
+            "trending_kr": {"title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"]},
+            "top50_kr": {"title": "Top 50 - Korea", "queries": ["Top 50 - South Korea", "Top 50"]},
+            "today_hits": {"title": "Today's Top Hits", "queries": ["Today's Top Hits"]},
+            "kpop": {"title": "K-Pop 핫트랙", "queries": ["K-Pop ON!", "Kpop"]},
+        }
+        topic = TOPIC_MAP.get(slug)
+        if not topic:
+            abort(404)
 
+        tracks = get_tracks_from_playlist_search(topic["queries"], market="KR", limit=30, cache_key_prefix=f"more_{slug}")
+        return render_template("topic.html", title=topic["title"], tracks=tracks)
+    
     return app
 
 app = create_app()

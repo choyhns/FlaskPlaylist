@@ -167,3 +167,52 @@ def get_popular_tracks(market: str="KR",limit: int=20):
     popular_cache[key] = tracks
     
     return tracks
+
+# spotify.py에 추가
+def get_tracks_from_playlist_search(queries, market="KR", limit=12, cache_key_prefix="topic"):
+    key = (cache_key_prefix, market, int(limit), tuple(queries))
+    if key in popular_cache:
+        return popular_cache[key]
+
+    playlist_id = None
+    for q in queries:
+        data = spotify_get("/v1/search", params={"q": q, "type": "playlist", "limit": 5, "market": market})
+        items = (data.get("playlists") or {}).get("items") or []
+        for it in items:
+            pid = (it or {}).get("id")
+            if pid:
+                playlist_id = pid
+                break
+        if playlist_id:
+            break
+
+    if not playlist_id:
+        popular_cache[key] = []
+        return []
+
+    pl = spotify_get(
+        f"/v1/playlists/{playlist_id}/tracks",
+        params={"limit": min(int(limit) * 2, 50), "market": market}
+    )
+
+    items = pl.get("items") or []
+    tracks = []
+    seen = set()
+    for it in items:
+        t = (it or {}).get("track")
+        if not t:
+            continue
+        tid = t.get("id")
+        if tid and tid not in seen:
+            seen.add(tid)
+            tracks.append(t)
+
+    tracks = tracks[:int(limit)]
+
+    for t in tracks:
+        tid = t.get("id")
+        if tid:
+            track_cache[tid] = t
+
+    popular_cache[key] = tracks
+    return tracks
