@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title or "Playlist App" }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+  />
   <style>
     .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
     .topbar .brand { display:flex; align-items:center; gap:8px; }
@@ -261,6 +265,10 @@
     </div>
   </div>
 
+  <button id="scrollTopBtn" class="scroll-top-btn" aria-label="맨 위로">
+  <i class="fa-solid fa-angles-up"></i>
+  </button>
+
   <main class="container">
     {% with messages = get_flashed_messages() %}
       {% if messages %}
@@ -275,6 +283,32 @@
     {% block content %}{% endblock %}
   </main>
 
+  <script>
+    (function () {
+      function initScrollTop() {
+        const btn = document.getElementById('scrollTopBtn');
+        if (!btn) return;
+
+        window.addEventListener('scroll', () => {
+          if (window.scrollY > 400) {
+            btn.classList.add('show');
+          } else {
+            btn.classList.remove('show');
+          }
+        });
+
+        btn.addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initScrollTop);
+      } else {
+        initScrollTop();
+      }
+    })();
+  </script>
   <!-- ========================= Global Scripts ========================= -->
   <script>
     const MINI_SPINNER = '<span class="spinner spinner-mini" aria-label="로딩 중" role="status"></span>';
@@ -400,7 +434,36 @@
       }
       function toggle(){ if (!ytPlayer) return; const st=ytPlayer.getPlayerState(); (st===YT.PlayerState.PLAYING)? ytPlayer.pauseVideo() : ytPlayer.playVideo(); }
       function playFromEl(btn){ if (!btn) return; const s=btn.dataset||{}; play(s.spotifyUrl||s.spotifyurl||"", s.title||"", s.artist||"", s.cover||"", btn); }
+      // ✅🔧🆕 큐가 비었을 때(또는 강제 중지 필요 시) 재생 자체를 멈추고 언로드
+      function stop(){
+        try{
+          stopTick();
+          setPlayingUI(false);
+          setTip("");
 
+          // ✅🔧🆕 실제 재생 중지 + 영상 언로드(재생이 계속되는 문제 해결)
+          if (ytPlayer){
+            try{ ytPlayer.stopVideo?.(); }catch{}
+            try{ ytPlayer.clearVideo?.(); }catch{}   // 언로드(토글로 재개되는 것 방지)
+          }
+
+          // ✅🔧🆕 진행바/시간 초기화(헤더 + 모달 미러)
+          if (el.bar) el.bar.style.width = "0%";
+          if (el.knob) el.knob.style.left = "0px";
+          if (el.cur) el.cur.textContent = "0:00";
+          if (el.dur) el.dur.textContent = "0:00";
+
+          if (mirror.bar) mirror.bar.style.width = "0%";
+          if (mirror.knob) mirror.knob.style.left = "0px";
+          if (mirror.cur) mirror.cur.textContent = "0:00";
+          if (mirror.dur) mirror.dur.textContent = "0:00";
+
+          // ✅🔧🆕 헤더 표시도 초기 상태로
+          if (el.title) el.title.textContent = "재생할 곡을 선택하세요";
+          if (el.artist) el.artist.textContent = "";
+          if (el.cover){ el.cover.hidden = true; el.cover.removeAttribute("src"); }
+        }catch{}
+      }
       (function attachScrubber(){
         const progress=el.progress, bar=el.bar, knob=el.knob; if (!progress||!bar||!knob) return;
         const clamp01=(x)=>Math.min(1,Math.max(0,x));
@@ -435,11 +498,12 @@
         apply(0);
       })();
 
-      return { ensureYouTubeAPI, resolveVideoId, playByVideoId, play, playFromEl, toggle, setTip, setPlayingUI };
+      return { ensureYouTubeAPI, resolveVideoId, playByVideoId, play, playFromEl, toggle, setTip, setPlayingUI, stop };
     })();
 
     window.GlobalPlayer = GlobalPlayer;
     try { GlobalPlayer.ensureYouTubeAPI(); } catch {}
+
   </script>
 
   <!-- 버튼 busy 스피너 유틸 + GP 이벤트로 자동 복구 -->
@@ -524,13 +588,115 @@
         if (!ok){ window.dispatchEvent(new CustomEvent('gp:error',{detail:{reason:'load_fail'}})); next({auto:true}); }
       }
 
-      function addEnd(entry,{play=false}={}){ const e=normalize(entry); items.push(e); save(); if (play) playIndex(items.length-1); }
-      function addNext(entry){ const e=normalize(entry); if (current===-1){ items.push(e); current=0; save(); playIndex(0); return; } const pos=Math.min(items.length,current+1); items.splice(pos,0,e); save(); }
-      function removeAt(i){ if (i<0||i>=items.length) return; const was=(i===current); items.splice(i,1);
-        if (was){ if (i<items.length){ current=i; playIndex(current);} else { current=items.length-1; if (current>=0) playIndex(current); else save(); } }
+      function addEnd(entry, { play = false } = {}) {
+        const e = normalize(entry);
+
+        // ✅🔧🆕 동일 곡 판단 기준: (1) Spotify track id 우선, (2) 없으면 spotifyUrl
+        const isSame = (x) => {
+          if (!x) return false;
+          if (e.id && x.id) return String(x.id) === String(e.id);
+          if (e.spotifyUrl) return String(x.spotifyUrl || "") === String(e.spotifyUrl);
+          return false;
+        };
+
+        // ✅🔧🆕 이미 존재하는 동일 곡(들)은 제거 (과거에 중복이 쌓여있던 경우까지 정리)
+        let cur = current;
+        let removedCurrent = false;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (!isSame(items[i])) continue;
+
+          if (i === cur) removedCurrent = true;
+
+          items.splice(i, 1);
+
+          // 현재 인덱스 보정(삭제로 인해 앞으로 당겨지는 경우)
+          if (i < cur) cur--;
+          else if (i === cur) cur = -1;
+        }
+
+        // ✅🔧🆕 맨 뒤로 추가(= 위치 갱신)
+        const newIndex = items.length; // push 전 인덱스 = push 후 위치
+        items.push(e);
+
+        // ✅🔧🆕 "현재 재생 중이던 곡"을 갱신으로 옮긴 경우, UI가 다른 곡을 가리키지 않게 current도 이동
+        if (removedCurrent && !play) cur = newIndex;
+
+        current = cur;
+        save();
+
+        // 기존 동작 유지: play=true면 방금 추가한(맨 뒤) 곡을 재생
+        if (play) playIndex(items.length - 1);
+      }
+
+
+
+      function addNext(entry){
+        const e = normalize(entry);
+
+        // ✅🔧🆕 동일 곡 판단 기준: (1) Spotify track id 우선, (2) 없으면 spotifyUrl
+        const isSame = (x) => {
+          if (!x) return false;
+          if (e.id && x.id) return String(x.id) === String(e.id);
+          if (e.spotifyUrl) return String(x.spotifyUrl || "") === String(e.spotifyUrl);
+          return false;
+        };
+
+        // ✅🔧🆕 "현재 재생 중인 곡"을 다음에 재생으로 넣는 건 의미가 애매하니 변화 없이 종료(보수적)
+        if (current >= 0 && current < items.length && isSame(items[current])) return;
+
+        // 기존 동작 유지: 재생 중인 곡이 없으면 큐에 넣고 즉시 재생
+        if (current === -1){
+          // ✅🔧🆕 혹시 기존에 같은 곡이 남아있던 경우 정리 후 1개만 남기기
+          for (let i = items.length - 1; i >= 0; i--) {
+            if (isSame(items[i])) items.splice(i, 1);
+          }
+          items.push(e);
+          current = 0;
+          save();
+          playIndex(0);
+          return;
+        }
+
+        // ✅🔧🆕 이미 존재하는 동일 곡(들)은 제거 (과거 중복까지 정리)
+        let cur = current;
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (!isSame(items[i])) continue;
+
+          items.splice(i, 1);
+
+          // 현재 인덱스 보정(삭제로 인해 앞으로 당겨지는 경우)
+          if (i < cur) cur--;
+          else if (i === cur) cur = -1; // (방어) 현재 곡이 지워진 경우
+        }
+
+        // ✅🔧🆕 "현재 곡 다음" 위치로 삽입
+        const pos = Math.min(items.length, cur + 1);
+        items.splice(pos, 0, e);
+
+        current = cur;
+        save();
+      }
+      function removeAt(i){
+        if (i<0||i>=items.length) return;
+        const was=(i===current);
+        items.splice(i,1);
+
+        // ✅🔧🆕 마지막 1곡 삭제로 큐가 비면, 재생도 즉시 중지(음악 계속 재생 방지)
+        if (items.length === 0){
+          current = -1;
+          try{ window.GlobalPlayer?.stop?.(); }catch{}
+          save();
+          return;
+        }
+
+        if (was){
+          if (i<items.length){ current=i; playIndex(current);}
+          else { current=items.length-1; if (current>=0) playIndex(current); else save(); }
+        }
         else if (i<current){ current--; save(); } else save();
       }
-      function next({auto=false}={}){ if (!items.length){ current=-1; save(); return; } if (current<items.length-1){ current++; save(); playIndex(current); } else if (auto){ window.GlobalPlayer?.setTip?.("재생목록 종료"); window.GlobalPlayer?.setPlayingUI?.(false); } }
+      function next({auto=false}={}){ if (!items.length){ current=-1; save(); return; } if (current<items.length-1){ current++; save(); playIndex(current); } else if (auto){ window.GlobalPlayer?.setTip?.(""); window.GlobalPlayer?.setPlayingUI?.(false); } }
       function prev(){ if (!items.length){ current=-1; save(); return; } if (current>0){ current--; save(); playIndex(current); } }
 
       el.btnToggle?.addEventListener('click', toggle);
@@ -554,7 +720,7 @@
       function entryFromDataset(btn){ const s=btn.dataset||{}; return { id:s.id||null, spotifyUrl:s.spotifyUrl||s.spotifyurl||'', title:s.title||'', artist:s.artist||'', cover:s.cover||'' }; }
 
       load(); renderNow();
-      window.Queue = { addEnd, addNext, playIndex, next, prev, open, close, toggle, entryFromDataset };
+      window.Queue = { addEnd, addNext, playIndex, next, prev, open, close, toggle, entryFromDataset, stop };
     })();
   </script>
 
@@ -629,6 +795,8 @@
 
           if (!replace) history.pushState({pjax:true, url}, '', url);
           window.scrollTo(0,0);
+
+          window.dispatchEvent(new Event('pjax:complete'));
         } catch { location.href = url; }
       }
 

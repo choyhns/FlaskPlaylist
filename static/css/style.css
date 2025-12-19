@@ -702,3 +702,58 @@ dialog.modal.plx-addpl-dialog .plx-addpl-actions{
   justify-content:space-between;
   gap:10px;
 }
+.scroll-top-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+
+  /* 🔹 완전 흰색 제거 */
+  background: rgba(255,255,255,.08);
+
+  /* 🔹 리스트 카드와 결 맞추기 */
+  border: 1px solid rgba(255,255,255,.12);
+
+  /* 🔹 아이콘만 연두 */
+  color: #6ee7b7;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+
+  box-shadow: 0 6px 20px rgba(0,0,0,.35);
+  backdrop-filter: blur(6px);
+
+  transition:
+    opacity .25s ease,
+    transform .25s ease,
+    background .25s ease,
+    border-color .25s ease;
+}
+
+.scroll-top-btn.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 🔹 hover 때만 살짝 밝아짐 */
+.scroll-top-btn:hover {
+  transform: translateY(-3px);
+  background: rgba(255,255,255,.14);
+  border-color: rgba(110,231,183,.45);
+}
+
+.scroll-top-btn:active {
+  transform: translateY(-1px) scale(.97);
+}
+
+.scroll-top-btn i {
+  font-size: 18px;
+}

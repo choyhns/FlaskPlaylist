@@ -120,7 +120,7 @@
               <option value="{{ p.id }}" >{{ p.playlist_name }}</option>
             {% endfor %}
           </select>
-          <button type="button" class="btn ghost small js-global-play"
+          <button type="button" class="btn ghost small js-global-play" style="width:50px"
             data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
             data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
             data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶ 재생하기</button>
@@ -195,24 +195,91 @@
   // Infinite Scroll
   const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
   const PLAYLISTS = {{ (playlists or [])|tojson }};
-  const grid = document.getElementById('grid');
-  const sentinel = document.getElementById('sentinel');
-  const loader = document.getElementById('loader');
-  const noMore = document.getElementById('nomore');
 
-  const STATE = {
-    keyword: {{ (keyword or '')|tojson }},
-    offset: {{ next_offset if next_offset is not none else 0 }},
-    limit: {{ limit if limit else 10 }},
-    hasMore: {{ 'true' if has_more else 'false' }},
-    loading: false
-  };
+  (function () {
+    let currentObserver = null;
+
+    function initInfiniteScroll() {
+      // 기존 observer 정리
+      if (currentObserver) {
+        try { currentObserver.disconnect(); } catch {}
+        currentObserver = null;
+      }
+
+      const grid = document.getElementById('grid');
+      const sentinel = document.getElementById('sentinel');
+      const loader = document.getElementById('loader');
+      const noMore = document.getElementById('nomore');
+
+      if (!grid || !sentinel) return;
+
+      const STATE = {
+        keyword: {{ (keyword or '')|tojson }},
+        offset: {{ next_offset if next_offset is not none else 0 }},
+        limit: {{ limit if limit else 10 }},
+        hasMore: {{ 'true' if has_more else 'false' }},
+        loading: false
+      };
+
+      async function loadMore() {
+        if (STATE.loading || !STATE.hasMore) return;
+        STATE.loading = true;
+        loader && (loader.style.display = 'block');
+
+        try {
+          const url = `/?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
+          const res = await fetch(url);
+          const data = await res.json();
+
+          if (Array.isArray(data.items)) {
+            grid.insertAdjacentHTML(
+              'beforeend',
+              data.items.map(window.renderTrack).join('')
+            );
+
+            STATE.hasMore = !!data.has_more;
+            STATE.offset = data.next_offset ?? STATE.offset;
+
+            if (!STATE.hasMore) {
+              currentObserver && currentObserver.disconnect();
+              noMore && (noMore.style.display = 'block');
+            }
+          }
+        } catch (e) {
+          console.warn(e);
+        } finally {
+          loader && (loader.style.display = 'none');
+          STATE.loading = false;
+        }
+      }
+
+      currentObserver = new IntersectionObserver(
+        entries => entries.some(e => e.isIntersecting) && loadMore(),
+        { rootMargin: '800px 0px' }
+      );
+
+      currentObserver.observe(sentinel);
+    }
+
+    // ✅ 최초 페이지 로드
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initInfiniteScroll);
+    } else {
+      initInfiniteScroll();
+    }
+
+    // ✅ PJAX 완료 후 재초기화
+    window.addEventListener('pjax:complete', () => {
+      // 약간의 지연을 두어 DOM이 완전히 업데이트된 후 실행
+      setTimeout(initInfiniteScroll, 50);
+    });
+  })();
 
   function playlistOptionsHtml() {
     return (PLAYLISTS || []).map(p => `<option value="${p.id}">${p.playlist_name}</option>`).join('');
   }
-
-  function renderTrack(t) {
+  
+  window.renderTrack = function renderTrack(t) {
     const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
     const album = (t.album && t.album.name) ? t.album.name : '';
     const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
@@ -227,8 +294,16 @@
       data-cover="${coverLarge || coverSmall || ''}"
     `;
 
-    const addBtn = IS_AUTH
-      ? `<button type="button" class="btn small js-open-add-modal" ${dataAttrs}>추가</button>`
+    const ytq = encodeURIComponent(`${t.name} ${artist}`);
+    const addForm = IS_AUTH
+      ? `<form method="post" action="{{ url_for('add_track') }}" class="row">
+          <input type="hidden" name="track_id" value="${t.id}" />
+          <select name="playlist_id" class="select" required>
+            <option value="" disabled selected>추가할 플레이리스트 선택</option>
+            ${playlistOptionsHtml()}
+          </select>
+          <button class="btn small" type="submit">추가</button>
+        </form>`
       : `<div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>`;
 
     return `
@@ -257,146 +332,6 @@
         </div>
       </div>`;
   }
-
-
-  async function loadMore() {
-    if (STATE.loading || !STATE.hasMore) return;
-    STATE.loading = true;
-    loader.style.display = 'block';
-    try {
-      const url = `/?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data && Array.isArray(data.items)) {
-        const html = data.items.map(renderTrack).join('');
-        grid.insertAdjacentHTML('beforeend', html);
-        STATE.hasMore = !!data.has_more;
-        STATE.offset = data.next_offset ?? STATE.offset;
-        if (!STATE.hasMore) { if (observer) observer.disconnect(); noMore.style.display = 'block'; }
-      } else if (data && data.error === 'rate_limited') {
-        const retry = parseInt(data.retry_after || '2', 10) * 1000;
-        setTimeout(() => { STATE.loading = false; loadMore(); }, isNaN(retry) ? 2000 : retry);
-        return;
-      }
-    } catch (e) {
-      console.warn('loadMore failed', e);
-    } finally {
-      loader.style.display = 'none';
-      STATE.loading = false;
-    }
-  }
-  const observer = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '800px 0px' });
-  if (sentinel && STATE.hasMore) observer.observe(sentinel);
-
-// ===== PLX Dropdown Menu (목록) =====
-(function(){
-  function closeAllMenus(except){
-    document.querySelectorAll('.plx-menu[data-open="1"]').forEach(m => {
-      if (except && m === except) return;
-      m.dataset.open = "0";
-      const btn = m.querySelector('.plx-menu-btn');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    const menuBtn = e.target.closest('.plx-menu-btn');
-    if (menuBtn) {
-      const menu = menuBtn.closest('.plx-menu');
-      if (!menu) return;
-
-      const willOpen = menu.dataset.open !== "1";
-      closeAllMenus(menu);
-      menu.dataset.open = willOpen ? "1" : "0";
-      menuBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-      return;
-    }
-
-    // 메뉴 아이템 클릭 시 닫기(큐 동작은 기존 js-queue-*가 처리)
-    if (e.target.closest('.plx-menu-item')) {
-      closeAllMenus();
-      return;
-    }
-
-    // 바깥 클릭 시 닫기
-    if (!e.target.closest('.plx-menu')) closeAllMenus();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllMenus();
-  });
-})();
-
-
-// ===== PLX Add-to-Playlist Dialog =====
-(function () {
-  const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
-  if (!IS_AUTH) return;
-
-  const dialog = document.getElementById("plxAddDialog");
-  const closeBtn = document.getElementById("plxAddCloseBtn");
-  const cancelBtn = document.getElementById("plxAddCancelBtn");
-
-  const trackId = document.getElementById("plxAddTrackId");
-  const cover = document.getElementById("plxAddCover");
-  const title = document.getElementById("plxAddTitle");
-  const artist = document.getElementById("plxAddArtist");
-  const playlistSel = document.getElementById("plxAddPlaylistId");
-
-  if (!dialog || !trackId || !playlistSel) return;
-
-  function openAddDialog(ds){
-    // ✅ track_id가 없으면 그냥 막아버리기(잘못된 요청 방지)
-    if (!ds || !ds.id) {
-      alert("트랙 정보를 찾지 못했어요. (data-id 누락)");
-      return;
-    }
-
-    trackId.value = ds.id;
-    title.textContent = ds.title || '';
-    artist.textContent = ds.artist || '';
-
-    if (ds.cover) {
-      cover.src = ds.cover;
-      cover.style.display = "";
-    } else {
-      cover.removeAttribute("src");
-      cover.style.display = "none";
-    }
-
-    playlistSel.selectedIndex = 0;
-
-    if (!dialog.open) dialog.showModal();
-    setTimeout(() => playlistSel.focus(), 0);
-  }
-
-  const close = () => dialog.close();
-
-  closeBtn?.addEventListener("click", close);
-  cancelBtn?.addEventListener("click", close);
-
-  // 추가 버튼 클릭(동적 로딩 포함 이벤트 위임)
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".js-open-add-modal");
-    if (!btn) return;
-    e.preventDefault();
-
-    const host = btn.closest(".track-actions.plx-actions"); // 우리가 data-* 넣은 곳
-    const ds = Object.assign({}, host ? host.dataset : {}, btn.dataset); // host 우선 + btn 덮어쓰기 가능
-
-    openAddDialog(ds);
-  });
-
-  // 바깥(백드롭) 클릭 시 닫기 (playlist.html 방식)
-  dialog.addEventListener("click", (e) => {
-    const rect = dialog.getBoundingClientRect();
-    const inDialog =
-      rect.top <= e.clientY && e.clientY <= rect.bottom &&
-      rect.left <= e.clientX && e.clientX <= rect.right;
-    if (!inDialog) dialog.close();
-  });
-})();
-
 </script>
 
 <style>
