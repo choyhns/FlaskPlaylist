@@ -1,12 +1,11 @@
-<!-- templates/index.html -->
 {% extends "base.html" %}
 {% set title = "홈 - 트랙 검색" %}
 {% block content %}
 <section class="card">
   <h1>트랙 검색</h1>
-  <p class="muted">Spotify App Token 방식으로 트랙을 검색합니다(로그인 불필요).</p>
+  <p class="muted">Spotify App Token 방식으로 트랙을 검색합니다(사용자 Spotify 로그인 불필요).</p>
 
-  <form class="row" method="get" action="{{ url_for('index') }}">
+  <form class="row" method="post" action="{{ url_for('index') }}">
     <input class="input" name="keyword" placeholder="예: 아이유, Nmixx, Coldplay ..." value="{{ keyword }}" />
     <button class="btn" type="submit">검색</button>
   </form>
@@ -15,17 +14,12 @@
 {% if tracks %}
 <section class="card">
   <h2>검색 결과</h2>
-  <div class="results-meta muted small">
-    {% if total %}총 {{ total }}건{% endif %}
-    {% if api_capped %}<span title="Spotify Search API는 offset 최대 1000까지 지원">(표시 가능 {{ accessible_total }}건 제한)</span>{% endif %}
-  </div>
-
-  <div class="grid" id="grid">
+  <div class="grid">
     {% for t in tracks %}
       <div class="track">
         <div class="track-main">
           {% if t.album.images and t.album.images|length > 0 %}
-            <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover" />
+            <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
           {% else %}
             <div class="cover placeholder"></div>
           {% endif %}
@@ -37,29 +31,11 @@
         </div>
 
         <div class="track-actions">
-          <a
-            class="btn ghost small"
-            target="_blank"
-            href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}"
-            rel="noopener"
-          >YouTube</a>
-
-          <!-- 미니 플레이어 -->
-          <div
-            class="mini-player"
-            data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}"
-            data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-          >
-            <button type="button" class="mini-btn js-mini-toggle" aria-label="재생" title="재생/일시정지">▶</button>
-            <div class="mini-progress" role="progressbar" aria-label="재생 진행"><div class="mini-bar"></div></div>
-            <div class="mini-time"><span class="js-cur">0:00</span> / <span class="js-dur">0:00</span></div>
-            <span class="mini-tip" aria-live="polite"></span>
-          </div>
+          <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
 
           {% if session.get('user_id') %}
             <form method="post" action="{{ url_for('add_track') }}" class="row">
-              <input type="hidden" name="track_id" value="{{ t.id }}" />
+              <input type="hidden" name="track_id" value="{{ t.id }}">
               <select name="playlist_id" class="select" required>
                 <option value="" disabled selected>추가할 플레이리스트 선택</option>
                 {% for p in playlists %}
@@ -75,276 +51,48 @@
       </div>
     {% endfor %}
   </div>
-
-  <!-- 무한 스크롤 sentinel -->
-  <div id="sentinel" class="sentinel" aria-hidden="true"></div>
-  <div id="loader" class="loader muted small" style="display:none;">로딩 중…</div>
-  <div id="nomore" class="muted small" style="display:none;">더 이상 결과가 없습니다.</div>
 </section>
 {% endif %}
-
-<!-- 유튜브 플레이어 호스트(화면 밖) -->
-<div id="yt-player-host" class="yt-player-host" aria-hidden="true"></div>
-
-<script>
-  // =========================
-  // Mini Player Controller
-  // =========================
-  let ytPlayer = null;
-  let activeEl = null;
-  let activeVideoId = null;
-  let tickTimer = null;
-
-  let ytApiResolve;
-  const ytApiReady = new Promise((r) => { ytApiResolve = r; });
-  let ytApiLoaded = false;
-
-  function fmtTime(sec) {
-    sec = Math.max(0, Math.floor(sec || 0));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return m + ":" + String(s).padStart(2, "0");
-  }
-  function setPlayingUI(el, isPlaying) {
-    const btn = el.querySelector(".js-mini-toggle");
-    if (btn) btn.textContent = isPlaying ? "❚❚" : "▶";
-    el.classList.toggle("playing", !!isPlaying);
-  }
-  function setTip(el, msg) {
-    const tip = el.querySelector(".mini-tip");
-    if (!tip) return;
-    tip.textContent = msg || "";
-    tip.style.opacity = msg ? "0.9" : "0";
-  }
-  function stopTick() { if (tickTimer) { clearInterval(tickTimer); tickTimer = null; } }
-  function startTick() {
-    stopTick();
-    tickTimer = setInterval(() => {
-      if (!ytPlayer || !activeEl) return;
-      const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
-      const cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
-      const curSpan = activeEl.querySelector(".js-cur");
-      const durSpan = activeEl.querySelector(".js-dur");
-      const bar = activeEl.querySelector(".mini-bar");
-      if (curSpan) curSpan.textContent = fmtTime(cur);
-      if (durSpan) durSpan.textContent = fmtTime(dur);
-      const pct = dur > 0 ? (cur / dur) * 100 : 0;
-      if (bar) bar.style.width = pct.toFixed(2) + "%";
-    }, 250);
-  }
-  function initYTPlayer() {
-    if (ytPlayer || !(window.YT && window.YT.Player)) return;
-    ytPlayer = new YT.Player("yt-player-host", {
-      height: "1", width: "1", videoId: "",
-      playerVars: { autoplay: 0, controls: 0, rel: 0, modestbranding: 1, playsinline: 1 },
-      events: {
-        onReady: () => { ytApiLoaded = true; if (typeof ytApiResolve === "function") ytApiResolve(); },
-        onStateChange: (e) => {
-          if (!activeEl) return;
-          if (e.data === YT.PlayerState.PLAYING) { setTip(activeEl, ""); setPlayingUI(activeEl, true); startTick(); }
-          else if (e.data === YT.PlayerState.PAUSED) { setPlayingUI(activeEl, false); }
-          else if (e.data === YT.PlayerState.ENDED) {
-            setPlayingUI(activeEl, false);
-            const bar = activeEl.querySelector(".mini-bar"); if (bar) bar.style.width = "0%";
-            const curSpan = activeEl.querySelector(".js-cur"); if (curSpan) curSpan.textContent = "0:00";
-            stopTick();
-          }
-        },
-        onError: (e) => {
-          if (!activeEl) return;
-          setPlayingUI(activeEl, false); stopTick();
-          const code = e && typeof e.data !== "undefined" ? String(e.data) : "unknown";
-          let msg = "재생에 실패했습니다.";
-          if (code === "101" || code === "150") msg = "임베드가 금지된 영상입니다.";
-          else if (code === "100") msg = "영상이 삭제되었거나 비공개입니다.";
-          setTip(activeEl, msg + " YouTube/YouTube Music 버튼을 이용해 주세요.");
-          console.warn("[YT onError]", code);
-        }
-      }
-    });
-  }
-  function ensureYouTubeAPI() {
-    if (window.YT && window.YT.Player) { ytApiLoaded = true; if (typeof ytApiResolve === "function") ytApiResolve(); initYTPlayer(); return; }
-    if (!window.__ytIframeApiLoading) {
-      window.__ytIframeApiLoading = true;
-      const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.async = true;
-      document.head.appendChild(s);
-      window.onYouTubeIframeAPIReady = () => { ytApiLoaded = true; if (typeof ytApiResolve === "function") ytApiResolve(); initYTPlayer(); };
-    }
-  }
-  async function waitForYT(timeoutMs = 6000) {
-    if (ytApiLoaded && ytPlayer) return true;
-    const result = await Promise.race([ ytApiReady.then(() => true), new Promise((res) => setTimeout(() => res(false), timeoutMs)) ]);
-    return result;
-  }
-  async function resolveVideoId(spotifyUrl) {
-    try {
-      const res = await fetch(`/api/resolve/youtube-video?spotify_url=${encodeURIComponent(spotifyUrl)}`);
-      const isJson = (res.headers.get("content-type") || "").includes("application/json");
-      const data = isJson ? await res.json() : {};
-      if (res.status === 429) {
-        const retry = data && data.retryAfter ? data.retryAfter : res.headers.get("Retry-After");
-        return { ok: false, rateLimited: true, retryAfter: retry || null, videoId: null };
-      }
-      if (!res.ok) return { ok: false, error: data && data.error || `http_${res.status}`, videoId: null };
-      return { ok: true, videoId: data && data.videoId ? data.videoId : null };
-    } catch { return { ok: false, error: "network", videoId: null }; }
-  }
-  async function playFor(el) {
-    const spotifyUrl = el.dataset.spotifyUrl;
-    if (!spotifyUrl) return;
-    setTip(el, "로딩 중…"); ensureYouTubeAPI();
-    const ready = await waitForYT(6000);
-    if (!ready || !ytPlayer) { setTip(el, "YouTube API 차단/로드 실패. 차단 해제 후 새로고침."); alert("YouTube IFrame API가 차단되었거나 로드 실패했습니다."); return; }
-    if (activeEl === el && activeVideoId) {
-      const state = ytPlayer.getPlayerState();
-      if (state === YT.PlayerState.PLAYING) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
-      setTip(el, ""); return;
-    }
-    if (activeEl && activeEl !== el) {
-      setPlayingUI(activeEl, false);
-      const bar = activeEl.querySelector(".mini-bar"); if (bar) bar.style.width = "0%";
-      setTip(activeEl, "");
-    }
-    activeEl = el;
-    let videoId = el.dataset.youtubeId;
-    if (!videoId) {
-      setPlayingUI(el, false);
-      const result = await resolveVideoId(spotifyUrl);
-      if (!result.ok) {
-        if (result.rateLimited) {
-          const retryMsg = result.retryAfter ? ` (재시도: ${result.retryAfter}s 후)` : "";
-          setTip(el, "요청이 너무 많습니다. 잠시 후 다시 시도하세요" + retryMsg);
-          alert("YouTube 매핑 API가 레이트리밋(429) 되었습니다." + retryMsg);
-        } else setTip(el, "YouTube 매핑 실패. YouTube 버튼 이용.");
-        return;
-      }
-      videoId = result.videoId;
-      if (!videoId) { setTip(el, "매핑된 영상이 없습니다."); return; }
-      el.dataset.youtubeId = videoId; // why: 동일 트랙 반복 호출 방지
-    }
-    activeVideoId = videoId;
-    try {
-      ytPlayer.loadVideoById(videoId);
-      setTimeout(() => { try { if (ytPlayer.getPlayerState() !== YT.PlayerState.PLAYING) ytPlayer.playVideo(); } catch {} }, 300);
-      setTip(el, "");
-    } catch { setTip(el, "재생 시작 실패. YouTube 버튼 이용."); }
-  }
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".js-mini-toggle");
-    if (!btn) return;
-    const el = btn.closest(".mini-player"); if (!el) return;
-    playFor(el);
-  });
-
-  // =========================
-  // Infinite Scroll Loader
-  // =========================
-  const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
-  const PLAYLISTS = {{ (playlists or [])|tojson }};
-  const grid = document.getElementById('grid');
-  const sentinel = document.getElementById('sentinel');
-  const loader = document.getElementById('loader');
-  const noMore = document.getElementById('nomore');
-
-  const STATE = {
-    keyword: {{ (keyword or '')|tojson }},
-    offset: {{ next_offset if next_offset is not none else 0 }},
-    limit: {{ limit if limit else 10 }},
-    hasMore: {{ 'true' if has_more else 'false' }},
-    loading: false
-  };
-
-  function playlistOptionsHtml() {
-    return (PLAYLISTS || []).map(p => `<option value="${p.id}">${p.playlist_name}</option>`).join('');
-  }
-  function renderTrack(t) {
-    const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
-    const album = (t.album && t.album.name) ? t.album.name : '';
-    const cover = (t.album && t.album.images && t.album.images.length) ? t.album.images[t.album.images.length-1].url : null;
-    const ytq = encodeURIComponent(`${t.name} ${artist}`);
-    const addForm = IS_AUTH
-      ? `<form method="post" action="{{ url_for('add_track') }}" class="row">
-           <input type="hidden" name="track_id" value="${t.id}" />
-           <select name="playlist_id" class="select" required>
-             <option value="" disabled selected>추가할 플레이리스트 선택</option>
-             ${playlistOptionsHtml()}
-           </select>
-           <button class="btn small" type="submit">추가</button>
-         </form>`
-      : `<div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>`;
-    return `
+{% if popular_tracks and request.method == "GET" %}
+<section class="card">
+  <h2>인기 트랙</h2>
+  <div class="grid">
+    {% for t in popular_tracks %}
       <div class="track">
         <div class="track-main">
-          ${cover ? `<img class="cover" src="${cover}" alt="cover" />` : `<div class="cover placeholder"></div>`}
+          {% if t.album.images and t.album.images|length > 0 %}
+            <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
+          {% else %}
+            <div class="cover placeholder"></div>
+          {% endif %}
           <div class="meta">
-            <div class="title">${t.name}</div>
-            <div class="artist">${artist || 'Unknown'}</div>
-            <div class="muted small">${album}</div>
+            <div class="title">{{ t.name }}</div>
+            <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
+            <div class="muted small">{{ t.album.name if t.album else "" }}</div>
           </div>
         </div>
+
         <div class="track-actions">
-          <a class="btn ghost small" target="_blank" href="https://www.youtube.com/results?search_query=${ytq}" rel="noopener">YouTube</a>
-          <div class="mini-player" data-spotify-url="${t.external_urls?.spotify || ''}" data-title="${t.name}" data-artist="${artist}">
-            <button type="button" class="mini-btn js-mini-toggle" aria-label="재생" title="재생/일시정지">▶</button>
-            <div class="mini-progress" role="progressbar" aria-label="재생 진행"><div class="mini-bar"></div></div>
-            <div class="mini-time"><span class="js-cur">0:00</span> / <span class="js-dur">0:00</span></div>
-            <span class="mini-tip" aria-live="polite"></span>
-          </div>
-          ${addForm}
+          <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
+
+          {% if session.get('user_id') %}
+            <form method="post" action="{{ url_for('add_track') }}" class="row">
+              <input type="hidden" name="track_id" value="{{ t.id }}">
+              <select name="playlist_id" class="select" required>
+                <option value="" disabled selected>추가할 플레이리스트 선택</option>
+                {% for p in playlists %}
+                  <option value="{{ p.id }}">{{ p.playlist_name }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn small" type="submit">추가</button>
+            </form>
+          {% else %}
+            <div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>
+          {% endif %}
         </div>
-      </div>`;
-  }
-
-  async function loadMore() {
-    if (STATE.loading || !STATE.hasMore) return;
-    STATE.loading = true;
-    loader.style.display = 'block';
-    try {
-      const url = `/?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data && Array.isArray(data.items)) {
-        const html = data.items.map(renderTrack).join('');
-        grid.insertAdjacentHTML('beforeend', html);
-        STATE.hasMore = !!data.has_more;
-        STATE.offset = data.next_offset ?? STATE.offset;
-        if (!STATE.hasMore) {
-          if (observer) observer.disconnect();
-          noMore.style.display = 'block';
-        }
-      } else if (data && data.error === 'rate_limited') {
-        // WHY: 레이트리밋 시 간단 백오프
-        const retry = parseInt(data.retry_after || '2', 10) * 1000;
-        setTimeout(() => { STATE.loading = false; loadMore(); }, isNaN(retry) ? 2000 : retry);
-        return;
-      }
-    } catch (e) {
-      console.warn('loadMore failed', e);
-    } finally {
-      loader.style.display = 'none';
-      STATE.loading = false;
-    }
-  }
-
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some(e => e.isIntersecting)) loadMore();
-  }, { rootMargin: '800px 0px' });
-
-  if (sentinel && STATE.hasMore) observer.observe(sentinel);
-</script>
-
-<style>
-  .results-meta { margin: 4px 0 12px; }
-  .mini-player { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; background: rgba(255,255,255,0.06); min-width: 260px; }
-  .mini-btn { width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: transparent; cursor: pointer; line-height: 1; font-weight: 700; }
-  .mini-progress { width: 90px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; position: relative; }
-  .mini-bar { height: 100%; width: 0%; border-radius: 999px; transition: width 0.1s linear; }
-  .mini-time { font-size: 12px; opacity: 0.8; white-space: nowrap; }
-  .mini-player.playing .mini-btn { border-color: rgba(255,255,255,0.35); }
-  .mini-tip { font-size: 11px; opacity: 0; transition: opacity 0.2s; margin-left: 6px; }
-  .yt-player-host { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-  .sentinel { height: 1px; }
-  .loader { text-align: center; margin-top: 8px; }
-</style>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

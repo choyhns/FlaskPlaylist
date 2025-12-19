@@ -3,7 +3,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 import requests
 from dotenv import load_dotenv
 from db import get_db
-from spotify import search_tracks, get_tracks_by_ids
+from spotify import search_tracks, get_tracks_by_ids, get_popular_tracks
 from auth import bp as auth_bp
 from urllib.parse import urlparse, parse_qs
 from math import ceil
@@ -49,6 +49,13 @@ def create_app():
         # --- 공통 응답 기본값 ---
         tracks = []
         playlists = []
+        popular_tracks = []
+        
+        try:
+            popular_tracks = get_popular_tracks(market="KR",limit=20)
+        except Exception as e:
+            print("popular error:",e)
+            
         total = 0
         has_more = False
         next_offset = None
@@ -145,20 +152,74 @@ def create_app():
     def my_playlists():
         if not login_required():
             return redirect(url_for("auth.login"))
+
         conn = get_db()
         try:
             with conn.cursor() as cur:
+                # 내 플레이리스트 목록 (+ username 포함)
                 cur.execute(
-                    """SELECT p.id, p.playlist_name, p.is_open,
-                              (SELECT COUNT(*) FROM playlist_track pt WHERE pt.playlist_id=p.id) AS track_count
-                         FROM playlist p
+                    """SELECT p.id, p.playlist_name, p.is_open, u.username,
+                            (SELECT COUNT(*) FROM playlist_track pt WHERE pt.playlist_id=p.id) AS track_count
+                        FROM playlist p
+                        JOIN users u ON u.id = p.user_id
                         WHERE p.user_id=%s
                         ORDER BY p.id DESC""",
                     (session["user_id"],)
                 )
                 playlists = cur.fetchall()
+
+                # 각 플레이리스트별 최근 트랙 4개 track_id 뽑기
+                preview_ids_map = {}
+                for p in playlists:
+                    cur.execute(
+                        """SELECT track_id
+                            FROM playlist_track
+                            WHERE playlist_id=%s
+                            ORDER BY id DESC
+                            LIMIT 4""",
+                        (p["id"],)
+                    )
+                    preview_ids_map[p["id"]] = [r["track_id"] for r in cur.fetchall()]
         finally:
             conn.close()
+
+        # --- Spotify에서 트랙 상세(앨범 이미지 포함) 가져오기: 한 번에 모아서 호출 ---
+        all_ids = []
+        for ids in preview_ids_map.values():
+            all_ids.extend(ids)
+
+        # 중복 제거(순서 유지)
+        unique_ids = list(dict.fromkeys(all_ids))
+
+        def chunked(lst, n):
+            for i in range(0, len(lst), n):
+                yield lst[i:i+n]
+
+        track_map = {}
+        if unique_ids:
+            try:
+                # Spotify tracks API는 보통 50개 제한이어서 안전하게 청크 호출
+                for chunk in chunked(unique_ids, 50):
+                    spotify_tracks = get_tracks_by_ids(chunk)
+                    for t in (spotify_tracks or []):
+                        if t and t.get("id"):
+                            track_map[t["id"]] = t
+            except Exception:
+                flash("트랙 정보를 가져오지 못했습니다(Spotify).")
+
+        # --- playlists에 preview_images(최대 4개 url) 넣기 ---
+        for p in playlists:
+            urls = []
+            for tid in preview_ids_map.get(p["id"], []):
+                t = track_map.get(tid)
+                if not t:
+                    continue
+                imgs = (t.get("album", {}).get("images") or [])
+                if imgs:
+                    urls.append(imgs[0]["url"])  # ✅ 선명한 큰 이미지
+                    # detail처럼 작은 걸 쓰고 싶으면 imgs[-1]["url"]
+            p["preview_images"] = urls[:4]
+
         return render_template("playlist.html", playlists=playlists)
 
     @app.route("/playlist/create", methods=["POST"])
@@ -235,6 +296,63 @@ def create_app():
             conn.close()
         return redirect(url_for("playlist_detail", playlist_id=playlist_id))
 
+    @app.route("/playlist/<int:playlist_id>/rename", methods=["POST"])
+    def rename_playlist(playlist_id: int):
+        if not login_required():
+            return redirect(url_for("auth.login"))
+
+        new_name = request.form.get("name", "").strip()
+        if not new_name or len(new_name) > 255:
+            flash("플레이리스트 이름을 1~255자로 입력하세요.")
+            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+
+        conn = get_db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
+                pl = cur.fetchone()
+                if not pl or pl["user_id"] != session["user_id"]:
+                    abort(403)
+
+                cur.execute("UPDATE playlist SET playlist_name=%s WHERE id=%s", (new_name, playlist_id))
+            conn.commit()
+            flash("플레이리스트 이름이 변경되었습니다.")
+        except Exception:
+            conn.rollback()
+            flash("이름 변경에 실패했습니다.")
+        finally:
+            conn.close()
+
+        return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+
+
+    @app.route("/playlist/<int:playlist_id>/delete", methods=["POST"])
+    def delete_playlist(playlist_id: int):
+        if not login_required():
+            return redirect(url_for("auth.login"))
+
+        conn = get_db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
+                pl = cur.fetchone()
+                if not pl or pl["user_id"] != session["user_id"]:
+                    abort(403)
+
+                # 연결된 트랙 먼저 삭제 (FK 걸려있을 수 있어서 안전)
+                cur.execute("DELETE FROM playlist_track WHERE playlist_id=%s", (playlist_id,))
+                cur.execute("DELETE FROM playlist WHERE id=%s", (playlist_id,))
+            conn.commit()
+            flash("플레이리스트가 삭제되었습니다.")
+        except Exception:
+            conn.rollback()
+            flash("플레이리스트 삭제에 실패했습니다.")
+            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+        finally:
+            conn.close()
+
+        return redirect(url_for("my_playlists"))
+
     @app.route("/playlist/add_track", methods=["POST"])
     def add_track():
         if not login_required():
@@ -291,21 +409,64 @@ def create_app():
         finally:
             conn.close()
         return redirect(url_for("playlist_detail", playlist_id=playlist_id))
-
+    
     @app.route("/share")
     def share():
         conn = get_db()
         try:
             with conn.cursor() as cur:
-                cur.execute("""SELECT p.id, p.playlist_name, u.username,
-                                    (SELECT COUNT(*) FROM playlist_track pt WHERE pt.playlist_id=p.id) AS track_count
-                                 FROM playlist p
-                                 JOIN users u ON u.id=p.user_id
-                                WHERE p.is_open=1
-                                ORDER BY p.id DESC""")
+                cur.execute("""
+                    SELECT p.id, p.playlist_name, u.username,
+                        (SELECT COUNT(*) FROM playlist_track pt WHERE pt.playlist_id=p.id) AS track_count
+                    FROM playlist p
+                    JOIN users u ON u.id=p.user_id
+                    WHERE p.is_open=1
+                    ORDER BY p.id DESC
+                """)
                 playlists = cur.fetchall()
+
+                # 각 플레이리스트별 "최근 트랙 4개" track_id 가져오기
+                preview_ids_map = {}
+                for p in playlists:
+                    cur.execute("""
+                        SELECT track_id
+                        FROM playlist_track
+                        WHERE playlist_id=%s
+                        ORDER BY id DESC
+                        LIMIT 4
+                    """, (p["id"],))
+                    preview_ids_map[p["id"]] = [r["track_id"] for r in cur.fetchall()]
         finally:
             conn.close()
+
+        # ---- Spotify에서 트랙 상세(앨범 이미지 포함) 가져오기 (한 번에 모아서 호출) ----
+        all_ids = []
+        for ids in preview_ids_map.values():
+            all_ids.extend(ids)
+
+        unique_ids = list(dict.fromkeys(all_ids))  # 중복 제거 + 순서 유지
+        track_map = {}
+
+        if unique_ids:
+            try:
+                spotify_tracks = get_tracks_by_ids(unique_ids)  # 네가 detail에서 쓰는 함수 재사용
+                track_map = {t.get("id"): t for t in spotify_tracks if t and t.get("id")}
+            except Exception:
+                flash("트랙 정보를 가져오지 못했습니다(Spotify).")
+
+        # ---- playlists에 preview_images(최대 4개 url) 주입 ----
+        for p in playlists:
+            urls = []
+            for tid in preview_ids_map.get(p["id"], []):
+                t = track_map.get(tid)
+                if not t:
+                    continue
+                imgs = (t.get("album", {}).get("images") or [])
+                if imgs:
+                    urls.append(imgs[0]["url"])   # ✅ 선명하게: 0번(가장 큰 이미지)
+                    # detail처럼 쓰려면 imgs[-1]["url"]
+            p["preview_images"] = urls[:4]
+
         return render_template("share.html", playlists=playlists)
 
     @app.errorhandler(403)
@@ -415,4 +576,4 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=5000,debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)
