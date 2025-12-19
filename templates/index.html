@@ -36,22 +36,23 @@
         </div>
 
         <div class="track-actions">
-          <a
-            class="btn ghost small"
-            target="_blank"
-            href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}"
-            rel="noopener"
-          >YouTube</a>
+          <a class="btn ghost small" target="_blank" href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}" rel="noopener">YouTube</a>
 
-          <!-- 미니 플레이어 -->
-          <button
-            type="button"
-            class="btn ghost small js-global-play"
-            data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}"
-            data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[-1].url if t.album.images and t.album.images|length > 0 else '' }}"
-          >▶ 재생</button>
+          <!-- [2025-12-19 13:52:00 KST] 버튼 3종 -->
+          <button type="button" class="btn ghost small js-global-play"
+            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶ 재생</button>
+
+          <button type="button" class="btn ghost small js-queue-add" title="현재 재생목록에 추가"
+            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">+ 현재 재생목록</button>
+
+          <button type="button" class="btn ghost small js-queue-next" title="다음에 재생"
+            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">다음에 재생</button>
 
           {% if session.get('user_id') %}
             <form method="post" action="{{ url_for('add_track') }}" class="row">
@@ -72,7 +73,6 @@
     {% endfor %}
   </div>
 
-  <!-- 무한 스크롤 sentinel -->
   <div id="sentinel" class="sentinel" aria-hidden="true"></div>
   <div id="loader" class="loader muted small" style="display:none;">
     <span class="spinner spinner-mini" aria-label="로딩 중" role="status"></span>
@@ -114,6 +114,10 @@
               <option value="{{ p.id }}" >{{ p.playlist_name }}</option>
             {% endfor %}
           </select>
+          <button type="button" class="btn ghost small js-global-play"
+            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
+            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶</button>
           <button class="btn small" type="submit">추가</button>
         </form>
         {% endif %}
@@ -125,14 +129,7 @@
 {% endif %}
 
 <script>
-  // =========================
-  // Mini Player Controller
-  // =========================
-
-
-  // =========================
-  // Infinite Scroll Loader
-  // =========================
+  // Infinite Scroll
   const IS_AUTH = {{ 'true' if session.get('user_id') else 'false' }};
   const PLAYLISTS = {{ (playlists or [])|tojson }};
   const grid = document.getElementById('grid');
@@ -154,22 +151,25 @@
   function renderTrack(t) {
     const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
     const album = (t.album && t.album.name) ? t.album.name : '';
-    const cover = (t.album && t.album.images && t.album.images.length) ? t.album.images[t.album.images.length-1].url : null;
+    const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
+    const coverSmall = images.length ? images[images.length - 1].url : null; // 보이는 썸네일(작게)
+    const coverLarge = images.length ? images[0].url : null;                 // 큐/모달용(크게)
     const ytq = encodeURIComponent(`${t.name} ${artist}`);
     const addForm = IS_AUTH
       ? `<form method="post" action="{{ url_for('add_track') }}" class="row">
-           <input type="hidden" name="track_id" value="${t.id}" />
-           <select name="playlist_id" class="select" required>
-             <option value="" disabled selected>추가할 플레이리스트 선택</option>
-             ${playlistOptionsHtml()}
-           </select>
-           <button class="btn small" type="submit">추가</button>
-         </form>`
+          <input type="hidden" name="track_id" value="${t.id}" />
+          <select name="playlist_id" class="select" required>
+            <option value="" disabled selected>추가할 플레이리스트 선택</option>
+            ${playlistOptionsHtml()}
+          </select>
+          <button class="btn small" type="submit">추가</button>
+        </form>`
       : `<div class="muted small">로그인하면 플레이리스트에 추가할 수 있어요.</div>`;
+
     return `
       <div class="track">
         <div class="track-main">
-          ${cover ? `<img class="cover" src="${cover}" alt="cover" />` : `<div class="cover placeholder"></div>`}
+          ${coverSmall ? `<img class="cover" src="${coverSmall}" alt="cover" />` : `<div class="cover placeholder"></div>`}
           <div class="meta">
             <div class="title">${t.name}</div>
             <div class="artist">${artist || 'Unknown'}</div>
@@ -178,14 +178,28 @@
         </div>
         <div class="track-actions">
           <a class="btn ghost small" target="_blank" href="https://www.youtube.com/results?search_query=${ytq}" rel="noopener">YouTube</a>
-          <button type="button"
-            class="btn ghost small js-global-play"
+
+          <button type="button" class="btn ghost small js-global-play"
+            data-id="${t.id}"
             data-spotify-url="${t.external_urls?.spotify || ''}"
             data-title="${t.name}"
             data-artist="${artist}"
-            data-cover="${cover || ''}">
-            ▶ 재생
-          </button>
+            data-cover="${coverLarge || coverSmall || ''}">▶ 재생</button>
+
+          <button type="button" class="btn ghost small js-queue-add"
+            data-id="${t.id}"
+            data-spotify-url="${t.external_urls?.spotify || ''}"
+            data-title="${t.name}"
+            data-artist="${artist}"
+            data-cover="${coverLarge || coverSmall || ''}">+ 현재 재생목록</button>
+
+          <button type="button" class="btn ghost small js-queue-next"
+            data-id="${t.id}"
+            data-spotify-url="${t.external_urls?.spotify || ''}"
+            data-title="${t.name}"
+            data-artist="${artist}"
+            data-cover="${coverLarge || coverSmall || ''}">다음에 재생</button>
+
           ${addForm}
         </div>
       </div>`;
@@ -204,12 +218,8 @@
         grid.insertAdjacentHTML('beforeend', html);
         STATE.hasMore = !!data.has_more;
         STATE.offset = data.next_offset ?? STATE.offset;
-        if (!STATE.hasMore) {
-          if (observer) observer.disconnect();
-          noMore.style.display = 'block';
-        }
+        if (!STATE.hasMore) { if (observer) observer.disconnect(); noMore.style.display = 'block'; }
       } else if (data && data.error === 'rate_limited') {
-        // WHY: 레이트리밋 시 간단 백오프
         const retry = parseInt(data.retry_after || '2', 10) * 1000;
         setTimeout(() => { STATE.loading = false; loadMore(); }, isNaN(retry) ? 2000 : retry);
         return;
@@ -221,17 +231,14 @@
       STATE.loading = false;
     }
   }
-
-  const observer = new IntersectionObserver((entries) => {
-    if (entries.some(e => e.isIntersecting)) loadMore();
-  }, { rootMargin: '800px 0px' });
-
+  const observer = new IntersectionObserver((entries) => { if (entries.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '800px 0px' });
   if (sentinel && STATE.hasMore) observer.observe(sentinel);
 </script>
 
 <style>
   .results-meta { margin: 4px 0 12px; }
-  .mini-player { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; background: rgba(255,255,255,0.06); min-width: 260px; }
+  .mini-player { display: inline-flex; align-ite
+    ms: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; background: rgba(255,255,255,0.06); min-width: 260px; }
   .mini-btn { width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: transparent; cursor: pointer; line-height: 1; font-weight: 700; }
   .mini-progress { width: 90px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; position: relative; }
   .mini-bar { height: 100%; width: 0%; border-radius: 999px; transition: width 0.1s linear; }
@@ -241,20 +248,8 @@
   .yt-player-host { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
   .sentinel { height: 1px; }
   .loader { text-align: center; margin-top: 8px; }
-
-  .spinner.spinner-mini {
-    width: 14px;
-    height: 14px;
-    display: inline-block;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: spin-mini .6s linear infinite;
-    vertical-align: -2px;
-    opacity: .9;
-  }
+  .spinner.spinner-mini { width: 14px; height: 14px; display: inline-block; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin-mini .6s linear infinite; vertical-align: -2px; opacity: .9; }
   @keyframes spin-mini { to { transform: rotate(360deg); } }
-
 </style>
 
 {% endblock %}
