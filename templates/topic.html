@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set title = title %}
+{% block content %}
+<section class="card">
+  <div class="section-head">
+    <h1>{{ title }}</h1>
+    <a class="btn ghost small" href="{{ url_for('index') }}">홈으로</a>
+  </div>
+
+  <div class="grid">
+    {% for t in tracks %}
+    <div class="track">
+      <div class="track-main">
+        {% if t.album.images and t.album.images|length > 0 %}
+          <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
+        {% else %}
+          <div class="cover placeholder"></div>
+        {% endif %}
+        <div class="meta">
+          <div class="title">{{ t.name }}</div>
+          <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
+          <div class="muted small">{{ t.album.name if t.album else "" }}</div>
+        </div>
+      </div>
+
+      <div class="track-actions">
+        <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
