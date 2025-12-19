@@ -377,37 +377,48 @@ def create_app():
 
         return redirect(url_for("my_playlists"))
 
-    @app.route("/playlist/add_track", methods=["POST"])
+    @app.route("/playlist/add_track", methods=["POST", "GET"])
     def add_track():
+        # 🔴 GET으로 들어오면 "방금 있던 페이지"로 돌려보내기
+        if request.method == "GET":
+            return redirect(request.referrer or url_for("index"))
+
+        # ===== POST 처리 =====
         if not login_required():
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "error": "login_required"}), 401
             return redirect(url_for("auth.login"))
+
         playlist_id = request.form.get("playlist_id", type=int)
         track_id = request.form.get("track_id", "").strip()
 
         if not playlist_id or not track_id:
-            flash("잘못된 요청입니다.")
-            return redirect(url_for("index"))
+            return jsonify({"ok": False, "error": "bad_request"}), 400
 
         conn = get_db()
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
+                cur.execute(
+                    "SELECT user_id FROM playlist WHERE id=%s",
+                    (playlist_id,)
+                )
                 pl = cur.fetchone()
                 if not pl or pl["user_id"] != session["user_id"]:
-                    abort(403)
+                    return jsonify({"ok": False, "error": "forbidden"}), 403
+
                 cur.execute(
                     "INSERT IGNORE INTO playlist_track(playlist_id, track_id) VALUES(%s,%s)",
                     (playlist_id, track_id)
                 )
             conn.commit()
-            flash("트랙이 추가되었습니다(중복은 자동 무시).")
         except Exception:
             conn.rollback()
-            flash("트랙 추가 실패.")
+            return jsonify({"ok": False, "error": "db_error"}), 500
         finally:
             conn.close()
 
-        return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+        return jsonify({"ok": True})
+
 
     @app.route("/playlist/<int:playlist_id>/remove_track", methods=["POST"])
     def remove_track(playlist_id: int):
