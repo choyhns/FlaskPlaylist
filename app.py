@@ -55,14 +55,8 @@ def create_app():
         api_capped = False
         accessible_total = 0
         
-        popular_tracks = []
         sections = []
         
-        try:
-            popular_tracks = get_popular_tracks(market="KR",limit=20)
-        except Exception as e:
-            print("popular error:",e)
-
         # 플레이리스트 드롭다운(최초 렌더에서만 사용)
         if session.get("user_id"):
             conn = get_db()
@@ -80,9 +74,8 @@ def create_app():
         if not keyword and not is_ajax:
             # (A) 주제 섹션들
             TOPICS = [
-                {"slug": "trending_kr", "title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"], "limit": 8},
                 {"slug": "top50_kr", "title": "Top 50 - Korea", "queries": ["Top 50 - South Korea", "Top 50"], "limit": 8},
-                {"slug": "today_hits", "title": "Today's Top Hits", "queries": ["Today's Top Hits"], "limit": 8},
+                {"slug": "trending_kr", "title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"], "limit": 8},
                 {"slug": "kpop", "title": "K-Pop 핫트랙", "queries": ["K-Pop ON!", "Kpop"], "limit": 8},
             ]
 
@@ -167,7 +160,6 @@ def create_app():
             # (선택) 배지
             api_capped=api_capped,
             accessible_total=accessible_total,
-            popular_tracks=popular_tracks,
             sections=sections
         )
 
@@ -608,9 +600,8 @@ def create_app():
     @app.route("/topic/<slug>")
     def topic_more(slug):
         TOPIC_MAP = {
-            "trending_kr": {"title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"]},
             "top50_kr": {"title": "Top 50 - Korea", "queries": ["Top 50 - South Korea", "Top 50"]},
-            "today_hits": {"title": "Today's Top Hits", "queries": ["Today's Top Hits"]},
+            "trending_kr": {"title": "대한민국 인기 상승 곡", "queries": ["Viral 50 - South Korea", "Viral 50"]},
             "kpop": {"title": "K-Pop 핫트랙", "queries": ["K-Pop ON!", "Kpop"]},
         }
         topic = TOPIC_MAP.get(slug)

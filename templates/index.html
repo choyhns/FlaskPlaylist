@@ -5,7 +5,7 @@
   <h1>트랙 검색</h1>
   <p class="muted">Spotify App Token 방식으로 트랙을 검색합니다(로그인 불필요).</p>
 
-  <form class="row" method="get" action="{{ url_for('index') }}">
+  <form class="row" method="get" action="{{ url_for('index') }}" data-pjax="false">
     <input class="input" name="keyword" placeholder="예: 아이유, Nmixx, Coldplay ..." value="{{ keyword }}" />
     <button class="btn" type="submit">검색</button>
   </form>
@@ -121,26 +121,48 @@
 
         {% if session.get('user_id') %}
           <input type="hidden" name="track_id" value="{{ t.id }}">
-          <select name="playlist_id" class="select" required>
-            <option value="" disabled selected>플레이리스트</option>
-            {% for p in playlists %}
-              <option value="{{ p.id }}" >{{ p.playlist_name }}</option>
-            {% endfor %}
-          </select>
-          <button type="button" class="btn ghost small js-global-play" style="width:50px"
-            data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
-            data-title="{{ t.name }}" data-artist="{{ (t.artists[0].name if t.artists else '') }}"
-            data-cover="{{ t.album.images[0].url if t.album.images and t.album.images|length > 0 else '' }}">▶ 재생하기</button>
-          <button
-            type="button"
-            class="btn small js-open-add-modal"
-            data-id="{{ t.id }}"
-            data-title="{{ t.name }}"
-            data-artist="{{ t.artists[0].name if t.artists else '' }}"
-            data-cover="{{ t.album.images[0].url if t.album.images else '' }}"
-          >
-            추가
-          </button>
+          <!-- (목록 ⋯) -->
+          <div class="plx-menu" data-open="0">
+            <!-- 버튼 영역만 flex -->
+            <div style="display:flex; align-items:center; width:100%;">
+              <!-- ▶ 재생 : 왼쪽 -->
+              <button type="button" class="btn ghost small js-global-play"
+                data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">
+                ▶
+              </button>
+
+              <!-- ⋯ : 오른쪽 -->
+              <button type="button" class="btn ghost small plx-menu-btn"
+                style="margin-left:auto;"
+                aria-haspopup="menu" aria-expanded="false" title="목록">
+                ⋯
+              </button>
+            </div>
+
+            <!-- 팝업 메뉴 -->
+            <div class="plx-menu-pop" role="menu">
+              {% if session.get('user_id') %}
+                <button type="button" class="plx-menu-item js-open-add-modal"
+                  data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                  data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">
+                  플레이리스트에 추가
+                </button>
+              {% endif %}
+
+              <button type="button" class="plx-menu-item js-queue-add"
+                data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">
+                현재 재생목록에 추가
+              </button>
+
+              <button type="button" class="plx-menu-item js-queue-next"
+                data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">
+                다음에 재생
+              </button>
+            </div>
+          </div>
         {% endif %}
       </div>
       {% endfor %}
@@ -324,6 +346,54 @@
     });
   })();
 
+  window.renderTrack = function renderTrack(t) {
+    const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
+    const album = (t.album && t.album.name) ? t.album.name : '';
+    const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
+    const coverSmall = images.length ? images[images.length - 1].url : null;
+    const coverLarge = images.length ? images[0].url : null;
+
+    const dataAttrs = `
+      data-id="${t.id}"
+      data-spotify-url="${t.external_urls?.spotify || ''}"
+      data-title="${t.name.replace(/"/g, '&quot;')}"
+      data-artist="${artist.replace(/"/g, '&quot;')}"
+      data-cover="${coverLarge || coverSmall || ''}"
+    `;
+
+    const addMenuItem = (IS_AUTH && HAS_ADD_DIALOG)
+      ? `<button type="button" class="plx-menu-item js-open-add-modal" ${dataAttrs}>플레이리스트에 추가</button>`
+      : ``;
+
+    return `
+      <div class="track" ${dataAttrs}>
+        <div class="track-main">
+          ${coverSmall ? `<img class="cover" src="${coverSmall}" alt="cover" />` : `<div class="cover placeholder"></div>`}
+          <div class="meta">
+            <div class="title">${t.name}</div>
+            <div class="artist">${artist || 'Unknown'}</div>
+            <div class="muted small">${album}</div>
+          </div>
+        </div>
+
+        <div class="track-actions">
+          <div class="plx-actions plx-host" ${dataAttrs}>
+            <button type="button" class="btn ghost small js-global-play" ${dataAttrs}>▶ 재생</button>
+
+            <div class="plx-menu" data-open="0">
+              <button type="button" class="btn ghost small plx-menu-btn"
+                      aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+              <div class="plx-menu-pop" role="menu">
+                ${addMenuItem}
+                <button type="button" class="plx-menu-item js-queue-add" ${dataAttrs}>현재 재생목록에 추가</button>
+                <button type="button" class="plx-menu-item js-queue-next" ${dataAttrs}>다음에 재생</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  };
+
   // ===== 기존 유지: PJAX + 무한스크롤 초기화 =====
   (function () {
     let currentObserver = null;
@@ -416,8 +486,8 @@
     const dataAttrs = `
       data-id="${t.id}"
       data-spotify-url="${t.external_urls?.spotify || ''}"
-      data-title="${t.name}"
-      data-artist="${artist}"
+      data-title="${t.name.replace(/"/g, '&quot;')}"
+      data-artist="${artist.replace(/"/g, '&quot;')}"
       data-cover="${coverLarge || coverSmall || ''}"
     `;
 
@@ -449,8 +519,6 @@
                 <button type="button" class="plx-menu-item js-queue-next" ${dataAttrs}>다음에 재생</button>
               </div>
             </div>
-
-            ${addBtnOrForm}
           </div>
         </div>
       </div>`;
