@@ -259,6 +259,33 @@ def create_app():
             conn.close()
         return redirect(url_for("my_playlists"))
 
+    @app.route("/my_playlist")
+    def my_playlist_name():
+        if not session.get("user_id"):
+            return jsonify({"ok": False, "error": "login_required"}), 401
+
+        conn = get_db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, playlist_name FROM playlist WHERE user_id=%s ORDER BY id DESC",
+                    (session["user_id"],),
+                )
+                rows = cur.fetchall()
+        finally:
+            conn.close()
+        
+        items=[]
+        
+        for r in rows:
+            if isinstance(r, dict):
+                items.append({"id": r["id"], "name": r["playlist_name"]})
+            else:
+                items.append({"id": r[0], "name": r[1]})
+
+        # rows가 dict면 그대로, tuple이면 맞춰서 변환
+        return jsonify({"ok": True, "items": items})
+        
     @app.route("/playlist/<int:playlist_id>")
     def playlist_detail(playlist_id: int):
         conn = get_db()
@@ -412,12 +439,20 @@ def create_app():
         return jsonify({"ok": True})
 
 
+    from flask import request, jsonify
+
     @app.route("/playlist/<int:playlist_id>/remove_track", methods=["POST"])
     def remove_track(playlist_id: int):
         if not login_required():
+            # ✅ AJAX면 JSON, 일반이면 redirect
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "error": "login_required"}), 401
             return redirect(url_for("auth.login"))
+
         track_id = request.form.get("track_id", "").strip()
         if not track_id:
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "error": "missing_track_id"}), 400
             return redirect(url_for("playlist_detail", playlist_id=playlist_id))
 
         conn = get_db()
@@ -426,16 +461,36 @@ def create_app():
                 cur.execute("SELECT user_id FROM playlist WHERE id=%s", (playlist_id,))
                 pl = cur.fetchone()
                 if not pl or pl["user_id"] != session["user_id"]:
+                    # ✅ AJAX면 403 JSON, 일반이면 abort
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return jsonify({"ok": False, "error": "forbidden"}), 403
                     abort(403)
-                cur.execute("DELETE FROM playlist_track WHERE playlist_id=%s AND track_id=%s", (playlist_id, track_id))
+
+                cur.execute(
+                    "DELETE FROM playlist_track WHERE playlist_id=%s AND track_id=%s",
+                    (playlist_id, track_id)
+                )
             conn.commit()
+
+            # ✅ AJAX면 JSON 성공 응답 (redirect 금지)
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": True, "playlist_id": playlist_id, "track_id": track_id})
+
             flash("트랙이 삭제되었습니다.")
-        except Exception:
+            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+
+        except Exception as e:
             conn.rollback()
+
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"ok": False, "error": "db_error"}), 500
+
             flash("트랙 삭제 실패.")
+            return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+
         finally:
             conn.close()
-        return redirect(url_for("playlist_detail", playlist_id=playlist_id))
+
     
     @app.route("/share")
     def share():

@@ -176,7 +176,7 @@ def get_tracks_from_playlist_search(queries, market="KR", limit=12, cache_key_pr
 
     playlist_id = None
     for q in queries:
-        data = spotify_get("/v1/search", params={"q": q, "type": "playlist", "limit": 5, "market": market})
+        data = spotify_get("/v1/search", params={"q": q, "type": "playlist", "limit": 10, "market": market})
         items = (data.get("playlists") or {}).get("items") or []
         for it in items:
             pid = (it or {}).get("id")
