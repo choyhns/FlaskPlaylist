@@ -7,27 +7,89 @@
     <a class="btn ghost small" href="{{ url_for('index') }}">홈으로</a>
   </div>
 
-  <div class="grid">
+  <div class="grid" id="grid">
     {% for t in tracks %}
-    <div class="track">
-      <div class="track-main">
-        {% if t.album.images and t.album.images|length > 0 %}
-          <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
-        {% else %}
-          <div class="cover placeholder"></div>
-        {% endif %}
-        <div class="meta">
-          <div class="title">{{ t.name }}</div>
-          <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
-          <div class="muted small">{{ t.album.name if t.album else "" }}</div>
+      {% set artist0 = (t.artists[0].name if t.artists else '') %}
+      {% set cover0 = (t.album.images[0].url if t.album.images and t.album.images|length > 0 else '') %}
+      <div class="track"
+        data-id="{{ t.id }}"
+        data-spotify-url="{{ t.external_urls.spotify }}"
+        data-title="{{ t.name }}"
+        data-artist="{{ artist0 }}"
+        data-cover="{{ cover0 }}">
+        <div class="track-main">
+          {% if t.album.images and t.album.images|length > 0 %}
+            <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover" />
+          {% else %}
+            <div class="cover placeholder"></div>
+          {% endif %}
+          <div class="meta">
+            <div class="title">{{ t.name }}</div>
+            <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
+            <div class="muted small">{{ t.album.name if t.album else "" }}</div>
+          </div>
+        </div>
+
+        <div class="track-actions">
+          <a class="btn ghost small" target="_blank"
+            href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}"
+            rel="noopener">YouTube</a>
+
+          <!-- ✅ host: data-*는 여기(or .track)에서 한 번만 관리 -->
+          <div class="plx-actions plx-host"
+              data-id="{{ t.id }}"
+              data-spotify-url="{{ t.external_urls.spotify }}"
+              data-title="{{ t.name }}"
+              data-artist="{{ artist0 }}"
+              data-cover="{{ cover0 }}">
+
+            <!-- ✅ 재생/큐 버튼들도 data-*를 직접 달아둬서 기존 재생 스크립트와 100% 호환 -->
+            <button type="button" class="btn ghost small js-global-play"
+              data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+              data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">▶ 재생</button>
+
+            <!-- (목록 ⋯) -->
+            <div class="plx-menu" data-open="0">
+              <button type="button" class="btn ghost small plx-menu-btn"
+                      aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+
+              <div class="plx-menu-pop" role="menu">
+                {% if session.get('user_id') %}
+                  <button type="button" class="plx-menu-item js-open-add-modal"
+                    data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                    data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">플레이리스트에 추가</button>
+                {% endif %}
+
+                <button type="button" class="plx-menu-item js-queue-add"
+                  data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                  data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">현재 재생목록에 추가</button>
+
+                <button type="button" class="plx-menu-item js-queue-next"
+                  data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                  data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">다음에 재생</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <div class="track-actions">
-        <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
-      </div>
-    </div>
     {% endfor %}
   </div>
+
+  <div id="sentinel" class="sentinel" aria-hidden="true"></div>
+  <div id="loader" class="loader muted small" style="display:none;">
+    <span class="spinner spinner-mini" aria-label="로딩 중" role="status"></span>
+  </div>
+  <div id="nomore" class="muted small" style="display:none;">더 이상 결과가 없습니다.</div>
+  <script type="application/json" id="plx-page-state">
+  {
+    "enabled": true,
+    "endpoint": "{{ url_for('topic_more', slug=slug) }}",
+    "keyword": {{ (keyword or '')|tojson }},
+    "next_offset": {{ next_offset if next_offset is not none else 0 }},
+    "limit": {{ limit if limit else 10 }},
+    "has_more": {{ 'true' if has_more else 'false' }}
+  }
+  </script>
 </section>
+
 {% endblock %}

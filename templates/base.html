@@ -9,178 +9,16 @@
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
   />
-  <style>
-    .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .topbar .brand { display:flex; align-items:center; gap:8px; }
-    .top-player {
-      display:flex; align-items:center; gap:10px; min-width: 320px; max-width: 720px; flex:1;
-      padding:6px 10px; border:1px solid rgba(255,255,255,0.12); border-radius:999px; background:rgba(255,255,255,0.06);
-    }
-    .tp-cover { width:32px; height:32px; border-radius:6px; object-fit:cover; flex:none; }
-    .tp-btn{ position:relative; display:inline-grid; place-items:center; width:36px;height:36px; border-radius:999px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); cursor:pointer; transition:background .2s, box-shadow .2s, border-color .2s, transform .06s; }
-    .tp-btn:disabled{ opacity:.5; cursor:not-allowed; }
-    .tp-btn:not(:disabled):hover{ background:rgba(255,255,255,.12); }
-    .tp-btn:focus-visible{ outline:2px solid rgba(255,255,255,.45); outline-offset:2px; }
-    .tp-btn .icon{ width:16px; height:16px; fill:currentColor; pointer-events:none; }
-    .tp-btn .icon-pause{ display:none; }
-    .tp-btn.is-playing{ background:rgba(67,201,95,.18); border-color:rgba(67,201,95,.45); box-shadow:0 0 0 2px rgba(67,201,95,.12), 0 0 18px rgba(67,201,95,.35); color:#9bf0b1; }
-    .tp-btn.is-playing .icon-play{ display:none; }
-    .tp-btn.is-playing .icon-pause{ display:block; }
-    .tp-btn:not(:disabled):active{ transform:scale(.96); }
-    .tp-meta { display:flex; flex-direction:column; min-width:0; }
-    .tp-title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 280px; }
-    .tp-artist { opacity:.8; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 280px; }
-    .tp-progress { flex:1; height:6px; border-radius:999px; background: rgba(255,255,255,0.12); overflow:visible; position:relative; cursor:pointer; user-select:none; }
-    .tp-progress.scrubbing{ background: rgba(255,255,255,.18); }
-    .tp-bar{ background: currentColor; opacity:.9; height:100%; border-radius:999px; position:relative; z-index:1;}
-    .tp-knob{ position:absolute; top:50%; transform:translate(-50%,-50%); width:12px; height:12px; border-radius:50%; background: currentColor; box-shadow:0 0 0 2px rgba(0,0,0,.25); pointer-events:none; z-index:2; }
-    .tp-time { font-size:12px; opacity:.8; white-space:nowrap; display:flex; align-items:center; gap:6px; }
-    .tp-tip { font-size:11px; opacity:0; transition:opacity .2s; }
-    .yt-player-host { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-    .spinner.spinner-mini { width:14px; height:14px; display:inline-block; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin-mini .6s linear infinite; vertical-align:-2px; opacity:.9; }
-    @keyframes spin-mini { to { transform: rotate(360deg);} }
-
-    /* Queue Modal + Secondary Player */
-    .qm-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:9999; }
-    .qm-overlay[aria-hidden="false"]{ display:flex; }
-    .qm-modal{ width:900px; height:520px; background:#121212; color:#fff; border:1px solid rgba(255,255,255,.15); border-radius:16px; display:flex; overflow:hidden; }
-    .qm-left{ width:35%; padding:20px; display:flex; flex-direction:column; align-items:center; gap:16px; border-right:1px solid rgba(255,255,255,.08); position:relative; }
-    .qm-cover{ width:100%; max-width:360px; aspect-ratio:1/1; border-radius:12px; object-fit:cover; background:#222; }
-    .qm-title{ font-size:18px; font-weight:700; text-align:center; }
-    .qm-artist{ font-size:14px; opacity:.85; text-align:center; }
-    .qm-right{ flex:1; display:flex; flex-direction:column; }
-    .qm-right-header{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
-    .qm-right-body{ flex:1; overflow:auto; padding:8px 0; }
-    .qm-item{ display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; }
-    .qm-item:hover{ background:rgba(255,255,255,.06); }
-    .qm-item.active{ background:rgba(67,201,95,.12); border-left:3px solid rgba(67,201,95,.7); }
-    .qm-thumb{ width:44px; height:44px; border-radius:8px; object-fit:cover; background:#222; flex:none; }
-    .qm-meta{ min-width:0; }
-    .qm-name{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .qm-sub{ font-size:12px; opacity:.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .qm-actions{ margin-left:auto; display:flex; gap:6px; }
-    .qm-close{ width:32px; height:32px; border-radius:999px; border:1px solid rgba(255,255,255,.18); background:transparent; color:#fff; cursor:pointer; }
-    .tp-queue-btn{ width:28px; height:28px; }
-
-    /* Secondary player in modal */
-    .qm-mini{ width:100%; margin-top:auto; display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:rgba(255,255,255,.06); }
-    .qm-btn{ display:inline-grid; place-items:center; width:38px; height:38px; border-radius:999px; border:1px solid rgba(255,255,255,.18); background:transparent; color:#fff; cursor:pointer; transition:background .2s, border-color .2s, box-shadow .2s, transform .06s; }
-    .qm-btn:not(:disabled):hover{ background:rgba(255,255,255,.12); }
-    .qm-btn.is-playing{ background:rgba(67,201,95,.18); border-color:rgba(67,201,95,.45); box-shadow:0 0 0 2px rgba(67,201,95,.12), 0 0 18px rgba(67,201,95,.35); color:#9bf0b1; }
-    .qm-btn:active{ transform:scale(.96); }
-    .qm-btn .icon{ width:16px; height:16px; fill:currentColor; pointer-events:none; }
-    .qm-btn .icon-pause{ display:none; }
-    .qm-btn.is-playing .icon-play{ display:none; }
-    .qm-btn.is-playing .icon-pause{ display:block; }
-    .qm-progress{ flex:1; height:8px; border-radius:999px; background:rgba(255,255,255,.12); position:relative; overflow:visible; cursor:pointer; user-select:none; }
-    .qm-progress.scrubbing{ background:rgba(255,255,255,.18); }
-    .qm-bar{ background: currentColor; opacity:.9; height:100%; border-radius:999px; position:relative; z-index:1; width:0%; }
-    .qm-knob{ position:absolute; top:50%; transform:translate(-50%,-50%); width:12px; height:12px; border-radius:50%; background: currentColor; box-shadow:0 0 0 2px rgba(0,0,0,.25); pointer-events:none; z-index:2; left:0; }
-    .qm-time{ font-size:12px; opacity:.85; white-space:nowrap; }
-
-
-    /* ▼ 폭 35%로 조정 */
-    .qm-left{
-      width:35%; /* [2025-12-19 16:28:00 KST] was 45% */
-      padding:20px;
-      display:flex; flex-direction:column; align-items:center; gap:16px;
-      border-right:1px solid rgba(255,255,255,.08); position:relative;
-    }
-
-    /* ▼ 2줄 레이아웃용 플레이어 래퍼 */
-    .qm-mini{
-      width:100%;
-      margin-top:auto;
-      display:flex;             /* [2025-12-19 16:28:00 KST] row→column 전환 */
-      flex-direction:column;
-      align-items:stretch;
-      gap:10px;
-      padding:10px 12px;
-      border:1px solid rgba(255,255,255,.12);
-      border-radius:12px;
-      background:rgba(255,255,255,.06);
-    }
-
-    /* 윗줄: 진행바 + 시간 */
-    .qm-row{ width:100%; }
-    .qm-row-top{
-      display:flex; align-items:center; gap:10px;
-    }
-    .qm-progress{
-      flex:1; height:8px; border-radius:999px; background:rgba(255,255,255,.12);
-      position:relative; overflow:visible; cursor:pointer; user-select:none;
-    }
-    .qm-progress.scrubbing{ background:rgba(255,255,255,.18); }
-    .qm-bar{ background: currentColor; opacity:.9; height:100%; border-radius:999px; position:relative; z-index:1; width:0%; }
-    .qm-knob{ position:absolute; top:50%; transform:translate(-50%,-50%); width:12px; height:12px; border-radius:50%; background: currentColor; box-shadow:0 0 0 2px rgba(0,0,0,.25); pointer-events:none; z-index:2; left:0; }
-    .qm-time{ font-size:12px; opacity:.85; white-space:nowrap; }
-
-    /* 아랫줄: 컨트롤 버튼 3개 중앙 정렬 */
-    .qm-row-ctrl{
-      display:flex; align-items:center; justify-content:center; gap:8px;
-    }
-    .qm-btn{
-      display:inline-grid; place-items:center; width:38px; height:38px;
-      border-radius:999px; border:1px solid rgba(255,255,255,.18); background:transparent; color:#fff;
-      cursor:pointer; transition:background .2s, border-color .2s, box-shadow .2s, transform .06s;
-    }
-    .qm-btn:not(:disabled):hover{ background:rgba(255,255,255,.12); }
-    .qm-btn.is-playing{ background:rgba(67,201,95,.18); border-color:rgba(67,201,95,.45); box-shadow:0 0 0 2px rgba(67,201,95,.12), 0 0 18px rgba(67,201,95,.35); color:#9bf0b1; }
-    .qm-btn:active{ transform:scale(.96); }
-    .qm-btn .icon{ width:16px; height:16px; fill:currentColor; pointer-events:none; }
-    .qm-btn .icon-pause{ display:none; }
-    .qm-btn.is-playing .icon-play{ display:none; }
-    .qm-btn.is-playing .icon-pause{ display:block; }
-  </style>
+  
 </head>
-<body>
+<body  data-auth="{{ '1' if session.get('user_id') else ''}}">
   <header class="topbar">
     <div class="brand">
+      <a href="{{ url_for('index') }}">
       <img src="{{ url_for('static', filename='img/logo-3.png') }}" width=40px/>
+      </a>
       <a class="brand-name" href="{{ url_for('index') }}">Seven Playlist</a>
     </div>
-
-    <!-- ▶ 전역 플레이어 -->
-    <div class="top-player" id="top-player" aria-live="polite">
-      <!-- [2025-12-19 15:40:00 KST] 이전 곡 버튼 -->
-      <button type="button" class="tp-btn tp-skip" id="tp-prev" title="이전 곡" aria-label="이전 곡">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <!-- double left triangles -->
-          <path d="M11 7l-6 5 6 5V7zm8 0l-6 5 6 5V7z"></path>
-        </svg>
-      </button>
-
-      <button type="button" class="tp-btn" id="tp-toggle" title="재생" aria-label="재생" aria-pressed="false" disabled>
-        <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
-        <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg>
-      </button>
-
-      <!-- [2025-12-19 15:40:00 KST] 다음 곡 버튼 -->
-      <button type="button" class="tp-btn tp-skip" id="tp-next" title="다음 곡" aria-label="다음 곡">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <!-- double right triangles -->
-          <path d="M13 7l6 5-6 5V7zM5 7l6 5-6 5V7z"></path>
-        </svg>
-      </button>
-
-      <img id="tp-cover" class="tp-cover" alt="" src="" hidden />
-      <div class="tp-meta">
-        <div class="tp-title" id="tp-title">재생할 곡을 선택하세요</div>
-        <div class="tp-artist" id="tp-artist"></div>
-      </div>
-      <div class="tp-progress" id="tp-progress" role="progressbar" aria-label="재생 진행">
-        <div class="tp-bar" id="tp-bar"></div>
-        <div class="tp-knob" id="tp-knob" aria-hidden="true"></div>
-      </div>
-      <span class="tp-time"><span id="tp-cur">0:00</span> / <span id="tp-dur">0:00</span>
-        <button id="tp-queue-btn" class="tp-btn tp-queue-btn" title="현재 재생목록" aria-label="현재 재생목록">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h14v2H3V6zm0 5h14v2H3v-2zm0 5h9v2H3v-2zm16-9h2v10h-2V8zm-3 2h2v6h-2v-6z"/></svg>
-        </button>
-      </span>
-      <span class="tp-tip" id="tp-tip"></span>
-    </div>
-  <!-- 숨김 YouTube 호스트 -->
-  <div id="yt-player-host" class="yt-player-host" aria-hidden="true"></div>
 
     <nav class="nav">
       <!-- 공유(사람들) -->
@@ -216,6 +54,48 @@
       {% endif %}
     </nav>
   </header>
+  
+  <!-- ▶ 전역 플레이어 -->
+  <div class="top-player" id="top-player" aria-live="polite">
+    <!-- [2025-12-19 15:40:00 KST] 이전 곡 버튼 -->
+    <button type="button" class="tp-btn tp-skip" id="tp-prev" title="이전 곡" aria-label="이전 곡">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <!-- double left triangles -->
+        <path d="M11 7l-6 5 6 5V7zm8 0l-6 5 6 5V7z"></path>
+      </svg>
+    </button>
+
+    <button type="button" class="tp-btn" id="tp-toggle" title="재생" aria-label="재생" aria-pressed="false" disabled>
+      <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+      <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg>
+    </button>
+
+    <!-- [2025-12-19 15:40:00 KST] 다음 곡 버튼 -->
+    <button type="button" class="tp-btn tp-skip" id="tp-next" title="다음 곡" aria-label="다음 곡">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <!-- double right triangles -->
+        <path d="M13 7l6 5-6 5V7zM5 7l6 5-6 5V7z"></path>
+      </svg>
+    </button>
+
+    <img id="tp-cover" class="tp-cover" alt="" src="" hidden />
+    <div class="tp-meta">
+      <div class="tp-title" id="tp-title">재생할 곡을 선택하세요</div>
+      <div class="tp-artist" id="tp-artist"></div>
+    </div>
+    <div class="tp-progress" id="tp-progress" role="progressbar" aria-label="재생 진행">
+      <div class="tp-bar" id="tp-bar"></div>
+      <div class="tp-knob" id="tp-knob" aria-hidden="true"></div>
+    </div>
+    <span class="tp-time"><span id="tp-cur">0:00</span> / <span id="tp-dur">0:00</span>
+      <button id="tp-queue-btn" class="tp-btn tp-queue-btn" title="현재 재생목록" aria-label="현재 재생목록">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h14v2H3V6zm0 5h14v2H3v-2zm0 5h9v2H3v-2zm16-9h2v10h-2V8zm-3 2h2v6h-2v-6z"/></svg>
+      </button>
+    </span>
+    <span class="tp-tip" id="tp-tip"></span>
+  </div>
+  <!-- 숨김 YouTube 호스트 -->
+  <div id="yt-player-host" class="yt-player-host" aria-hidden="true"></div>
 
   <!-- Queue Modal -->
   <div id="qm-overlay" class="qm-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="qm-title">
@@ -283,6 +163,41 @@
     {% block content %}{% endblock %}
   </main>
 
+  {% if session.get('user_id') %}
+  <dialog class="modal plx-addpl-dialog" id="plxAddDialog" aria-labelledby="plxAddDialogTitle">
+    <form method="post" action="{{ url_for('add_track') }}" class="stack" id="plxAddForm" data-no-pjax>
+      <div class="row space-between wrap">
+        <h2 id="plxAddDialogTitle" style="margin:0;">플레이리스트에 추가</h2>
+        <button type="button" class="btn ghost small" id="plxAddCloseBtn">닫기</button>
+      </div>
+
+      <div class="plx-addpl-trackline">
+        <img id="plxAddCover" class="plx-addpl-cover" alt="cover" style="display:none;">
+        <div>
+          <div class="strong" id="plxAddTitle"></div>
+          <div class="muted small" id="plxAddArtist"></div>
+        </div>
+      </div>
+
+      <input type="hidden" name="track_id" id="plxAddTrackId" value="">
+
+      <div class="stack">
+        <label class="label" for="plxAddPlaylistId">내 플레이리스트</label>
+        <select class="select" name="playlist_id" id="plxAddPlaylistId" required>
+          <option value="" disabled selected>플레이리스트 선택</option>
+          {% for p in playlists %}
+            <option value="{{ p.id }}">{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="plx-addpl-actions">
+        <button type="button" class="btn ghost" id="plxAddCancelBtn">취소</button>
+        <button type="submit" class="btn">추가</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
   <script>
     (function () {
       function initScrollTop() {
@@ -387,7 +302,7 @@
             onError: (e)=>{
               setPlayingUI(false); stopTick();
               const code=String(e?.data ?? "unknown");
-              let msg="재생 실패"; if (code==="101"||"150") msg="임베드 금지 영상";
+              let msg="재생 실패"; if (code==="101"|| code==="150") msg="임베드 금지 영상";
               setTip(msg+" · 다음 곡으로 이동합니다.");
               window.dispatchEvent(new CustomEvent('gp:error', { detail:{ code } }));
               window.Queue?.next?.({auto:true});
@@ -432,7 +347,27 @@
         }
         try{ await playByVideoId(vid, {title,artist,cover}); setTip(""); }catch{ setTip("재생 시작 실패"); window.dispatchEvent(new CustomEvent('gp:error', { detail:{ reason:'start_fail' } })); }
       }
-      function toggle(){ if (!ytPlayer) return; const st=ytPlayer.getPlayerState(); (st===YT.PlayerState.PLAYING)? ytPlayer.pauseVideo() : ytPlayer.playVideo(); }
+      function hasPlayableQueue(){
+        try{
+          const q = JSON.parse(localStorage.getItem('playQueue.v1') || '[]');
+          const st = JSON.parse(localStorage.getItem('playQueue.state.v1') || '{}');
+          const cur = Number.isInteger(st.current) ? st.current : -1;
+          return Array.isArray(q) && q.length > 0 && cur >= 0 && cur < q.length;
+        }catch{
+          return false;
+        }
+      }
+      function toggle(){ 
+        if (!ytPlayer) return; 
+
+        if (!hasPlayableQueue()){
+          try{ stop(); }catch{}
+          return;
+        }
+
+        const st=ytPlayer.getPlayerState(); 
+        (st===YT.PlayerState.PLAYING)? ytPlayer.pauseVideo() : ytPlayer.playVideo(); 
+      }
       function playFromEl(btn){ if (!btn) return; const s=btn.dataset||{}; play(s.spotifyUrl||s.spotifyurl||"", s.title||"", s.artist||"", s.cover||"", btn); }
       // ✅🔧🆕 큐가 비었을 때(또는 강제 중지 필요 시) 재생 자체를 멈추고 언로드
       function stop(){
@@ -503,6 +438,49 @@
 
     window.GlobalPlayer = GlobalPlayer;
     try { GlobalPlayer.ensureYouTubeAPI(); } catch {}
+    
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".js-pl-remove");
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopPropagation(); // PJAX/다른 핸들러로 올라가는 거 방지
+
+    const playlistId = btn.dataset.playlistId;
+    const trackId = btn.dataset.trackId;
+    if (!playlistId || !trackId) return;
+
+    if (!confirm("이 트랙을 플레이리스트에서 삭제할까요?")) return;
+
+    // 메뉴 닫기(선택)
+    const menu = btn.closest(".plx-menu");
+    if (menu) {
+      menu.dataset.open = "0";
+      const b = menu.querySelector(".plx-menu-btn");
+      b && b.setAttribute("aria-expanded", "false");
+    }
+
+    const fd = new FormData();
+    fd.append("track_id", trackId);
+
+    const res = await fetch(`/playlist/${playlistId}/remove_track`, {
+      method: "POST",
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+      body: fd
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      alert("삭제에 실패했습니다.");
+      return;
+    }
+
+    // ✅ 화면에서 해당 트랙 카드 제거 (t.id 기준)
+    const card = document.querySelector(`.track[data-id="${CSS.escape(trackId)}"]`);
+    if (card) card.remove();
+
+    alert("삭제되었습니다.");
+  }, true);
 
   </script>
 
@@ -540,6 +518,7 @@
     })();
   </script>
 
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   <script>
     /* Queue Manager */
     (function(){
@@ -548,6 +527,50 @@
       const $ = (sel, root=document)=> root.querySelector(sel);
       const el = { overlay: $("#qm-overlay"), cover: $("#qm-cover"), title: $("#qm-title"), artist: $("#qm-artist"), list: $("#qm-list"), btnToggle: $("#tp-queue-btn"), btnClose: $("#qm-close") };
       let items=[], current=-1;
+
+      let sortable = null; // Sortable 인스턴스
+
+      function initSortable(){ // 
+        if (!el.list) return;
+        if (sortable) return;                 // 한 번만 생성
+        if (!window.Sortable) return;         // SortableJS 로드 실패 방어
+
+        sortable = Sortable.create(el.list, {
+          animation: 150,
+          draggable: '.qm-item',
+          handle: '.qm-drag',                 // 핸들로만 드래그(충돌 최소화)
+
+          // 브라우저 기본 드래그 이미지 대신 Sortable의 fallback(클론) 사용
+          forceFallback: true,         // 
+          fallbackOnBody: true,        // (클론이 body에 붙어서 더 자연스럽게 따라옴)
+
+          // 드래그 중 적용될 클래스들(스타일 제어용)
+          ghostClass: 'qm-sort-ghost',     // 원래 위치(ghost)
+          chosenClass: 'qm-sort-chosen',   // 잡힌 항목
+          dragClass: 'qm-sort-drag',       // 드래그 중
+          fallbackClass: 'qm-sort-fallback', // 마우스 따라다니는 클론
+
+          onEnd: (evt) => {                   // 드롭 완료 시 items[] 순서 반영
+            const from = evt.oldIndex;
+            const to   = evt.newIndex;
+            if (from == null || to == null || from === to) return;
+            if (from < 0 || to < 0 || from >= items.length || to >= items.length) return;
+
+            // 배열 이동
+            const [moved] = items.splice(from, 1);
+            items.splice(to, 0, moved);
+
+            // ✅🆕 current(현재 재생 인덱스) 보정: 핵심
+            if (current !== -1) {
+              if (current === from) current = to;
+              else if (from < current && current <= to) current -= 1;
+              else if (to <= current && current < from) current += 1;
+            }
+
+            save(); // localStorage + renderNow/renderList
+          }
+        });
+      }
 
       function load(){ try{ items=JSON.parse(localStorage.getItem(K)||'[]'); }catch{ items=[]; }
         try{ const st=JSON.parse(localStorage.getItem(S)||'{}'); current=Number.isInteger(st.current)?st.current:-1; }catch{ current=-1; }
@@ -566,10 +589,17 @@
             <div class="qm-actions">
               <button class="btn ghost small js-q-play" data-idx="${i}">재생</button>
               <button class="btn ghost small js-q-del" data-idx="${i}">삭제</button>
+              <button type="button" class="btn ghost small qm-drag"
+          title="순서 변경(드래그)" aria-label="순서 변경(드래그)">≡</button>
             </div>
           </div>`).join('');
       }
-      function open(){ el.overlay?.setAttribute('aria-hidden','false'); renderNow(); renderList(); }
+      function open(){ 
+        el.overlay?.setAttribute('aria-hidden','false'); 
+        renderNow(); 
+        renderList(); 
+        initSortable();
+      }
       function close(){ el.overlay?.setAttribute('aria-hidden','true'); }
       function toggle(){ (el.overlay?.getAttribute('aria-hidden')!=='false') ? open() : close(); }
 
@@ -813,11 +843,20 @@
         return true;
       }
 
-      function runScripts(scope){
-        const scripts = Array.from(scope.querySelectorAll('script'));
+      function runScripts(root){
+        const scripts = root.querySelectorAll('script');
         for (const old of scripts){
+          const type = (old.type || '').toLowerCase();
+
+          // ✅ 무한스크롤 상태 JSON은 "실행 스크립트"가 아니므로 PJAX에서 옮기지 말기
+          if (type === 'application/json' || old.id === 'plx-page-state') {
+            continue;
+          }
+
+          // 기존 로직 그대로...
+          if (old.dataset.pjaxEval === '1') continue;
           const s = document.createElement('script');
-          for (const {name, value} of Array.from(old.attributes)) { if (name === 'nonce') continue; s.setAttribute(name, value); }
+          for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
           if (old.src) s.src = old.src; else s.textContent = old.textContent;
           s.dataset.pjaxEval = '1';
           document.body.appendChild(s);
@@ -869,7 +908,480 @@
 
       window.addEventListener('popstate', (e)=>{ if (!e.state || !e.state.url) { location.reload(); return; } pjaxNavigate(e.state.url, {replace:true}); });
     })();
+    
   </script>
+  <script>
+    /**
+    * =========================
+    * PLX Global (bind once)
+    * - data-* bridge
+    * - (⋯) menu toggle
+    * - add-to-playlist dialog open/close + ajax submit
+    * - infinite scroll (reads #plx-page-state json)
+    * - renderTrack (used by infinite scroll)
+    * - rebind on pjax:complete
+    * =========================
+    */
+    (function(){
+      if (window.PLX && window.PLX.__inited) return;
+
+      const PLX = window.PLX = window.PLX || {};
+      PLX.__inited = true;
+
+      const $ = (sel, root=document) => root.querySelector(sel);
+
+      // -------------------------
+      // 1) Page config helpers
+      // -------------------------
+      function readPageState(){
+        const main = document.querySelector('main.container');
+        const el = main ? main.querySelector('#plx-page-state') : null;
+        if (!el) return null;
+        try { return JSON.parse(el.textContent || '{}'); } catch { return null; }
+      }
+
+      function getAuth(){
+        // base.html에서 전역으로 내려줘도 되고, 없으면 DOM에서 계산
+        // 권장: base에서 const IS_AUTH = ... 유지
+        return (typeof window.IS_AUTH === 'boolean') ? window.IS_AUTH : !!document.body.dataset?.auth;
+      }
+
+      function hasAddDialog(){
+        const d = document.getElementById('plxAddDialog');
+        return !!d && d.isConnected;
+      }
+
+      // -------------------------
+      // 2) data-* bridge (capture)
+      // -------------------------
+      function bindDataBridge(){
+        if (PLX.__bridgeBound) return;
+        PLX.__bridgeBound = true;
+
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('.js-global-play, .js-queue-add, .js-queue-next, .js-open-add-modal');
+          if (!btn) return;
+
+          // 이미 있으면 그대로
+          if (btn.dataset && btn.dataset.id) return;
+
+          const host =
+            btn.closest('.plx-host') ||
+            btn.closest('.track[data-id]') ||
+            btn.closest('.track-actions.plx-actions') ||
+            btn.closest('[data-id][data-spotify-url]');
+
+          if (!host || !host.dataset) return;
+
+          if (host.dataset.id) btn.dataset.id = host.dataset.id;
+          if (host.dataset.spotifyUrl) btn.dataset.spotifyUrl = host.dataset.spotifyUrl;
+          if (host.dataset.spotifyurl) btn.dataset.spotifyUrl = host.dataset.spotifyurl;
+          if (host.dataset.spotifyUrl || host.dataset.spotifyurl) { /* ok */ }
+
+          if (host.dataset.title) btn.dataset.title = host.dataset.title;
+          if (host.dataset.artist) btn.dataset.artist = host.dataset.artist;
+          if (host.dataset.cover) btn.dataset.cover = host.dataset.cover;
+        }, true);
+      }
+
+      // -------------------------
+      // 3) (⋯) menu toggle (once)
+      // -------------------------
+      function bindMenuToggle(){
+        if (PLX.__menuBound) return;
+        PLX.__menuBound = true;
+
+        function closeAll(except){
+          document.querySelectorAll('.plx-menu[data-open="1"]').forEach(m => {
+            if (except && m === except) return;
+            m.dataset.open = "0";
+            const b = m.querySelector('.plx-menu-btn');
+            b && b.setAttribute('aria-expanded', 'false');
+          });
+        }
+
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('.plx-menu-btn');
+          if (btn) {
+            const menu = btn.closest('.plx-menu');
+            if (!menu) return;
+
+            const willOpen = menu.dataset.open !== "1";
+            closeAll(menu);
+            menu.dataset.open = willOpen ? "1" : "0";
+            btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            return;
+          }
+
+          if (e.target.closest('.plx-menu-item')) closeAll();
+          if (!e.target.closest('.plx-menu')) closeAll();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAll();
+        });
+      }
+
+      // -------------------------
+      // 4) Add-to-playlist dialog (open/close + ajax submit)
+      // -------------------------
+      function bindAddDialog(){
+        if (PLX.__addBound) return;
+        PLX.__addBound = true;
+
+        function getEls(){
+          return {
+            dialog: document.getElementById("plxAddDialog"),
+            form: document.getElementById("plxAddForm"),
+            closeBtn: document.getElementById("plxAddCloseBtn"),
+            cancelBtn: document.getElementById("plxAddCancelBtn"),
+            trackId: document.getElementById("plxAddTrackId"),
+            cover: document.getElementById("plxAddCover"),
+            title: document.getElementById("plxAddTitle"),
+            artist: document.getElementById("plxAddArtist"),
+            playlistSel: document.getElementById("plxAddPlaylistId"),
+          };
+        }
+
+        async function refreshPlaylistsSelect(playlistSel) {
+          if (!playlistSel) return;
+
+          // 이미 로딩중이면 중복 호출 방지
+          if (playlistSel.dataset.loading === "1") return;
+          playlistSel.dataset.loading = "1";
+
+          const prevValue = playlistSel.value; // 선택 유지 시도
+
+          // 로딩 표시
+          playlistSel.innerHTML = `<option value="">불러오는 중...</option>`;
+          playlistSel.disabled = true;
+
+          try {
+            const res = await fetch("/my_playlist", {
+              headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || !data.ok) {
+              playlistSel.innerHTML = `<option value="">플레이리스트를 불러오지 못했어요</option>`;
+              return;
+            }
+
+            const items = Array.isArray(data.items) ? data.items : [];
+            if (items.length === 0) {
+              playlistSel.innerHTML = `<option value="">플레이리스트가 없습니다</option>`;
+              return;
+            }
+
+            // 기본 옵션 + 목록
+            playlistSel.innerHTML =
+              `<option value="">플레이리스트 선택</option>` +
+              items.map(p => `<option value="${String(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+
+            // 선택값 유지(가능하면)
+            if (prevValue && items.some(p => String(p.id) === String(prevValue))) {
+              playlistSel.value = prevValue;
+            } else {
+              playlistSel.selectedIndex = 0;
+            }
+          } catch (err) {
+            playlistSel.innerHTML = `<option value="">네트워크 오류</option>`;
+          } finally {
+            playlistSel.disabled = false;
+            playlistSel.dataset.loading = "0";
+          }
+        }
+
+        // 아주 간단한 HTML escape
+        function escapeHtml(s){
+          return String(s ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+        }
+
+        async function openAddDialog(ds){
+          const { dialog, trackId, cover, title, artist, playlistSel } = getEls();
+          if (!dialog || !dialog.isConnected) return;
+          if (!trackId || !playlistSel) return;
+
+          if (!ds || !ds.id) {
+            alert("트랙 정보를 찾지 못했어요. (data-id 누락)");
+            return;
+          }
+
+          await refreshPlaylistsSelect(playlistSel);
+
+          trackId.value = ds.id;
+          title.textContent = ds.title || '';
+          artist.textContent = ds.artist || '';
+
+          if (ds.cover) {
+            cover.src = ds.cover;
+            cover.style.display = "";
+          } else {
+            cover.removeAttribute("src");
+            cover.style.display = "none";
+          }
+
+          playlistSel.selectedIndex = 0;
+
+          if (!dialog.open) dialog.showModal();
+          setTimeout(() => playlistSel.focus(), 0);
+        }
+
+        // 열기 (문서 위임, PJAX에서도 OK)
+        document.addEventListener("click", (e) => {
+          const btn = e.target.closest(".js-open-add-modal");
+          if (!btn) return;
+
+          // 로그인 아니면 그냥 무시
+          if (!getAuth()) return;
+
+          // dialog가 없는 페이지면(비로그인/렌더X) 무시
+          if (!hasAddDialog()) return;
+
+          e.preventDefault();
+
+          const host =
+            btn.closest('.plx-host') ||
+            btn.closest('.track[data-id]') ||
+            btn.closest('.track-actions.plx-actions') ||
+            btn.closest('[data-id][data-spotify-url]');
+
+          const ds = (host?.dataset?.id) ? host.dataset : btn.dataset;
+
+          // 메뉴 열려있으면 닫기
+          const menu = btn.closest('.plx-menu');
+          if (menu) {
+            menu.dataset.open = "0";
+            const b = menu.querySelector('.plx-menu-btn');
+            b && b.setAttribute('aria-expanded', 'false');
+          }
+
+          openAddDialog(ds);
+        }, true);
+
+        // 닫기 버튼들 (위임)
+        document.addEventListener('click', (e) => {
+          if (e.target.id !== "plxAddCloseBtn" && e.target.id !== "plxAddCancelBtn") return;
+          const { dialog } = getEls();
+          dialog?.close?.();
+        });
+
+        // 백드롭 클릭 닫기 (dialog 자체에 바인딩 필요 → rebind에서 매번 보장)
+        function bindBackdropClose(){
+          const { dialog } = getEls();
+          if (!dialog || dialog.dataset.backdropBound === "1") return;
+          dialog.dataset.backdropBound = "1";
+
+          dialog.addEventListener("click", (e) => {
+            const rect = dialog.getBoundingClientRect();
+            const inDialog =
+              rect.top <= e.clientY && e.clientY <= rect.bottom &&
+              rect.left <= e.clientX && e.clientX <= rect.right;
+            if (!inDialog) dialog.close();
+          });
+        }
+
+        // ajax submit (form 노드는 PJAX로 갈아끼워짐 → rebind에서 매번 보장)
+        function bindAjaxSubmit(){
+          const { form, dialog } = getEls();
+          if (!form || form.dataset.ajaxBound === "1") return;
+          form.dataset.ajaxBound = "1";
+
+          form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const res = await fetch(form.action, {
+              method: "POST",
+              headers: { "X-Requested-With": "XMLHttpRequest" },
+              body: new FormData(form)
+            });
+
+            let data = null;
+            try { data = await res.json(); } catch { data = { ok: false }; }
+
+            if (data && data.ok) {
+              dialog?.close?.();
+              alert("플레이리스트에 추가됐습니다.");
+            } else {
+              alert("추가에 실패했습니다.");
+            }
+          });
+        }
+
+        // rebind hook에 걸어두기
+        PLX.__bindBackdropClose = bindBackdropClose;
+        PLX.__bindAjaxSubmit = bindAjaxSubmit;
+      }
+
+      // -------------------------
+      // 5) renderTrack (global once)
+      // -------------------------
+      function ensureRenderTrack(){
+        if (window.renderTrack) return;
+
+        window.renderTrack = function renderTrack(t) {
+          const artist = (t.artists && t.artists[0] && t.artists[0].name) ? t.artists[0].name : '';
+          const album = (t.album && t.album.name) ? t.album.name : '';
+          const images = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
+          const coverSmall = images.length ? images[images.length - 1].url : null;
+          const coverLarge = images.length ? images[0].url : null;
+
+          const safe = (s)=> String(s||'').replace(/"/g, '&quot;');
+          const dataAttrs = `
+            data-id="${safe(t.id)}"
+            data-spotify-url="${safe(t.external_urls?.spotify || '')}"
+            data-title="${safe(t.name)}"
+            data-artist="${safe(artist)}"
+            data-cover="${safe(coverLarge || coverSmall || '')}"
+          `;
+
+          const IS_AUTH = getAuth();
+          const addMenuItem = (IS_AUTH && hasAddDialog())
+            ? `<button type="button" class="plx-menu-item js-open-add-modal" ${dataAttrs}>플레이리스트에 추가</button>`
+            : ``;
+
+          return `
+            <div class="track" ${dataAttrs}>
+              <div class="track-main">
+                ${coverSmall ? `<img class="cover" src="${coverSmall}" alt="cover" />` : `<div class="cover placeholder"></div>`}
+                <div class="meta">
+                  <div class="title">${t.name || ''}</div>
+                  <div class="artist">${artist || 'Unknown'}</div>
+                  <div class="muted small">${album || ''}</div>
+                </div>
+              </div>
+
+              <div class="track-actions">
+                <a class="btn ghost small" target="_blank"
+                  href="https://www.youtube.com/results?search_query=${encodeURIComponent((t.name||'')+' '+(artist||''))}"
+                  rel="noopener">YouTube</a>
+
+                <div class="plx-actions plx-host" ${dataAttrs}>
+                  <button type="button" class="btn ghost small js-global-play" ${dataAttrs}>▶ 재생</button>
+
+                  <div class="plx-menu" data-open="0">
+                    <button type="button" class="btn ghost small plx-menu-btn"
+                            aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+                    <div class="plx-menu-pop" role="menu">
+                      ${addMenuItem}
+                      <button type="button" class="plx-menu-item js-queue-add" ${dataAttrs}>현재 재생목록에 추가</button>
+                      <button type="button" class="plx-menu-item js-queue-next" ${dataAttrs}>다음에 재생</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        };
+      }
+
+      // -------------------------
+      // 6) Infinite scroll (state json 기반)
+      // -------------------------
+      function bindInfiniteScroll(){
+        // 페이지마다 observer를 새로 잡아야 하므로 rebind에서 호출
+        // (여긴 "중복 등록 방지"가 아니라 "기존 disconnect"가 핵심)
+        if (PLX.__observer) {
+          try { PLX.__observer.disconnect(); } catch {}
+          PLX.__observer = null;
+        }
+
+        const state = readPageState();
+        if (!state || !state.enabled) return;
+
+        const grid = document.getElementById('grid');
+        const sentinel = document.getElementById('sentinel');
+        const loader = document.getElementById('loader');
+        const noMore = document.getElementById('nomore');
+
+        if (!grid || !sentinel) return;
+
+        const STATE = {
+          keyword: state.keyword || '',
+          offset: Number.isFinite(state.next_offset) ? state.next_offset : (state.offset || 0),
+          limit: Number(state.limit || 10),
+          hasMore: !!state.has_more,
+          loading: false,
+          endpoint: state.endpoint || '/', // ajax endpoint
+        };
+
+        async function loadMore(){
+          if (STATE.loading || !STATE.hasMore) return;
+          STATE.loading = true;
+          loader && (loader.style.display = 'block');
+
+          try{
+            const url = `${STATE.endpoint}?ajax=1&keyword=${encodeURIComponent(STATE.keyword)}&offset=${STATE.offset}&limit=${STATE.limit}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (Array.isArray(data.items)) {
+              grid.insertAdjacentHTML('beforeend', data.items.map(window.renderTrack).join(''));
+
+              STATE.hasMore = !!data.has_more;
+              STATE.offset = (data.next_offset ?? STATE.offset);
+
+              if (!STATE.hasMore) {
+                PLX.__observer && PLX.__observer.disconnect();
+                noMore && (noMore.style.display = 'block');
+              }
+            }
+          }catch(e){
+            console.warn(e);
+          }finally{
+            loader && (loader.style.display = 'none');
+            STATE.loading = false;
+          }
+        }
+
+        PLX.__observer = new IntersectionObserver(
+          entries => entries.some(e => e.isIntersecting) && loadMore(),
+          { rootMargin: '800px 0px' }
+        );
+
+        PLX.__observer.observe(sentinel);
+      }
+
+      // -------------------------
+      // 7) rebind (PJAX 완료 시 호출)
+      // -------------------------
+      PLX.rebind = function rebind(){
+        // PJAX로 main이 바뀔 때마다, “DOM 노드에 붙어야 하는 것”만 재보장
+        PLX.__bindBackdropClose?.();
+        PLX.__bindAjaxSubmit?.();
+        bindInfiniteScroll();
+      };
+
+      // -------------------------
+      // init (once)
+      // -------------------------
+      bindDataBridge();
+      bindMenuToggle();
+      bindAddDialog();
+      ensureRenderTrack();
+
+      // 최초 로드에서도 1번
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => PLX.rebind());
+      } else {
+        PLX.rebind();
+      }
+
+      // PJAX 완료 이벤트에 rebind
+      window.addEventListener('pjax:complete', () => {
+        // main 밖에 있는 #plx-page-state 제거(옛날꺼)
+        document.querySelectorAll('body > #plx-page-state, header #plx-page-state, footer #plx-page-state')
+          .forEach(el => el.remove());
+
+        setTimeout(() => PLX.rebind(), 30);
+      });
+
+    })();
+    </script>
 
 </body>
 </html>

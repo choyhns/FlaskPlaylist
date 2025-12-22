@@ -102,44 +102,141 @@
 </section>
 
 <section class="card">
-  <h2>트랙 목록</h2>
+  <div class="row space-between wrap">
+    <h2 style="margin:0;">트랙 목록</h2>
+    <!-- ✅🆕 전체 곡을 현재 재생목록에 추가 -->
+    <button type="button" class="btn ghost small" id="plAddAllToQueue">
+      모두 재생
+    </button>
+  </div>
   {% if tracks %}
     <div class="grid">
       {% for t in tracks %}
-        <div class="track">
-          <div class="track-main">
-            {% if t.album.images and t.album.images|length > 0 %}
-              <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover">
-            {% else %}
-              <div class="cover placeholder"></div>
-            {% endif %}
-            <div class="meta">
-              <div class="title">{{ t.name }}</div>
-              <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
-              <div class="muted small">{{ t.album.name if t.album else "" }}</div>
-            </div>
-          </div>
-
-          <div class="track-actions">
-            <a class="btn ghost small" target="_blank" href="{{ t.external_urls.spotify }}">Spotify</a>
-            <a class="btn ghost small" target="_blank"
-               href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}">
-              YouTube
-            </a>
-
-            {% if is_owner %}
-            <form method="post" action="{{ url_for('remove_track', playlist_id=playlist.id) }}">
-              <input type="hidden" name="track_id" value="{{ t.id }}">
-              <button class="btn danger small" type="submit">삭제</button>
-            </form>
-            {% endif %}
+      {% set artist0 = (t.artists[0].name if t.artists else '') %}
+      {% set cover0 = (t.album.images[0].url if t.album.images and t.album.images|length > 0 else '') %}
+      <div class="track"
+        data-id="{{ t.id }}"
+        data-spotify-url="{{ t.external_urls.spotify }}"
+        data-title="{{ t.name }}"
+        data-artist="{{ artist0 }}"
+        data-cover="{{ cover0 }}">
+        <div class="track-main">
+          {% if t.album.images and t.album.images|length > 0 %}
+            <img class="cover" src="{{ t.album.images[-1].url }}" alt="cover" />
+          {% else %}
+            <div class="cover placeholder"></div>
+          {% endif %}
+          <div class="meta">
+            <div class="title">{{ t.name }}</div>
+            <div class="artist">{{ t.artists[0].name if t.artists else "Unknown" }}</div>
+            <div class="muted small">{{ t.album.name if t.album else "" }}</div>
           </div>
         </div>
+
+          <div class="track-actions">
+            <a class="btn ghost small" target="_blank"
+              href="https://www.youtube.com/results?search_query={{ (t.name ~ ' ' ~ (t.artists[0].name if t.artists else ''))|urlencode }}"
+              rel="noopener">YouTube</a>
+
+            <!-- ✅ host: data-*는 여기(or .track)에서 한 번만 관리 -->
+            <div class="plx-actions plx-host"
+                data-id="{{ t.id }}"
+                data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}"
+                data-artist="{{ artist0 }}"
+                data-cover="{{ cover0 }}">
+
+              <!-- ✅ 재생/큐 버튼들도 data-*를 직접 달아둬서 기존 재생 스크립트와 100% 호환 -->
+              <button type="button" class="btn ghost small js-global-play"
+                data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">▶ 재생</button>
+
+              <!-- (목록 ⋯) -->
+              <div class="plx-menu" data-open="0">
+                <button type="button" class="btn ghost small plx-menu-btn"
+                        aria-haspopup="menu" aria-expanded="false" title="목록">⋯</button>
+
+                <div class="plx-menu-pop" role="menu">
+                  {% if session.get('user_id') %}
+                    <button type="button" class="plx-menu-item js-open-add-modal"
+                      data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                      data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">플레이리스트에 추가</button>
+                  {% endif %}
+
+                  <button type="button" class="plx-menu-item js-queue-add"
+                    data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                    data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">현재 재생목록에 추가</button>
+
+                  <button type="button" class="plx-menu-item js-queue-next"
+                    data-id="{{ t.id }}" data-spotify-url="{{ t.external_urls.spotify }}"
+                    data-title="{{ t.name }}" data-artist="{{ artist0 }}" data-cover="{{ cover0 }}">다음에 재생</button>
+                  {% if is_owner %}
+                  <button type="button" class="plx-menu-item danger js-pl-remove"
+                    data-playlist-id="{{ playlist.id }}" data-track-id="{{ t.id }}">플레이리스트에서 삭제</button>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       {% endfor %}
     </div>
   {% else %}
     <p class="muted">아직 트랙이 없습니다. 홈에서 검색 후 추가해보세요.</p>
   {% endif %}
 </section>
+
+<script>
+  (function () {
+    const btn = document.getElementById("plAddAllToQueue");
+    if (!btn) return;
+
+    // ✅🆕 현재 페이지(플레이리스트)의 트랙들을 "Queue entry" 형태로 미리 구성
+    const PL_ENTRIES = [
+      {% for t in tracks %}
+      {
+        id: {{ (t.id or '')|tojson }},
+        spotifyUrl: {{ (t.external_urls.spotify if t.external_urls else '')|tojson }},
+        title: {{ (t.name or '')|tojson }},
+        artist: {{ ((t.artists[0].name if t.artists else '') or '')|tojson }},
+        cover: {{ ((t.album.images[0].url if t.album and t.album.images and (t.album.images|length > 0) else '') or '')|tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ].filter(e => e.spotifyUrl);
+
+    function readQueueItems() {
+      try { return JSON.parse(localStorage.getItem("playQueue.v1") || "[]"); }
+      catch { return []; }
+    }
+
+    btn.addEventListener("click", () => {
+      if (!window.Queue?.addEnd || !window.Queue?.playIndex) {
+        alert("플레이어가 아직 준비되지 않았습니다. 잠시 후 다시 시도해주세요.");
+        return;
+      }
+      if (!PL_ENTRIES.length) {
+        alert("추가할 트랙이 없습니다.");
+        return;
+      }
+
+      const before = readQueueItems();
+      const wasEmpty = before.length === 0; // ✅🆕 '현재 재생목록이 비어있던 경우' 판정
+
+      // ✅🆕 표시 순서대로 큐 뒤에 추가(재생 중이면 재생은 유지)
+      for (const e of PL_ENTRIES) {
+        try { window.Queue.addEnd(e, { play: false }); } catch {}
+      }
+
+      // ✅🆕 큐가 비어있던 경우엔 첫 곡 자동 재생
+      if (wasEmpty) {
+        try { window.Queue.playIndex(0); } catch {}
+      }
+
+      // (선택) 사용자 피드백
+      //alert(`${PL_ENTRIES.length}곡이 현재 재생목록에 추가되었습니다.${wasEmpty ? " (재생 시작)" : ""}`);
+    });
+  })();
+</script>
 
 {% endblock %}
