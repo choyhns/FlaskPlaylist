@@ -102,7 +102,13 @@
 </section>
 
 <section class="card">
-  <h2>트랙 목록</h2>
+  <div class="row space-between wrap">
+    <h2 style="margin:0;">트랙 목록</h2>
+    <!-- ✅🆕 전체 곡을 현재 재생목록에 추가 -->
+    <button type="button" class="btn ghost small" id="plAddAllToQueue">
+      모두 재생
+    </button>
+  </div>
   {% if tracks %}
     <div class="grid">
       {% for t in tracks %}
@@ -180,5 +186,57 @@
     <p class="muted">아직 트랙이 없습니다. 홈에서 검색 후 추가해보세요.</p>
   {% endif %}
 </section>
+
+<script>
+  (function () {
+    const btn = document.getElementById("plAddAllToQueue");
+    if (!btn) return;
+
+    // ✅🆕 현재 페이지(플레이리스트)의 트랙들을 "Queue entry" 형태로 미리 구성
+    const PL_ENTRIES = [
+      {% for t in tracks %}
+      {
+        id: {{ (t.id or '')|tojson }},
+        spotifyUrl: {{ (t.external_urls.spotify if t.external_urls else '')|tojson }},
+        title: {{ (t.name or '')|tojson }},
+        artist: {{ ((t.artists[0].name if t.artists else '') or '')|tojson }},
+        cover: {{ ((t.album.images[0].url if t.album and t.album.images and (t.album.images|length > 0) else '') or '')|tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ].filter(e => e.spotifyUrl);
+
+    function readQueueItems() {
+      try { return JSON.parse(localStorage.getItem("playQueue.v1") || "[]"); }
+      catch { return []; }
+    }
+
+    btn.addEventListener("click", () => {
+      if (!window.Queue?.addEnd || !window.Queue?.playIndex) {
+        alert("플레이어가 아직 준비되지 않았습니다. 잠시 후 다시 시도해주세요.");
+        return;
+      }
+      if (!PL_ENTRIES.length) {
+        alert("추가할 트랙이 없습니다.");
+        return;
+      }
+
+      const before = readQueueItems();
+      const wasEmpty = before.length === 0; // ✅🆕 '현재 재생목록이 비어있던 경우' 판정
+
+      // ✅🆕 표시 순서대로 큐 뒤에 추가(재생 중이면 재생은 유지)
+      for (const e of PL_ENTRIES) {
+        try { window.Queue.addEnd(e, { play: false }); } catch {}
+      }
+
+      // ✅🆕 큐가 비어있던 경우엔 첫 곡 자동 재생
+      if (wasEmpty) {
+        try { window.Queue.playIndex(0); } catch {}
+      }
+
+      // (선택) 사용자 피드백
+      //alert(`${PL_ENTRIES.length}곡이 현재 재생목록에 추가되었습니다.${wasEmpty ? " (재생 시작)" : ""}`);
+    });
+  })();
+</script>
 
 {% endblock %}

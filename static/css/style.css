@@ -56,6 +56,7 @@ img{max-width:100%; display:block}
   background: rgba(11,15,25,.65);
 
   flex-wrap: nowrap; /* 기본(데스크탑): 한 줄 */
+  justify-content: space-between;
 }
 .topbar::before{
   content:"";
@@ -792,9 +793,15 @@ dialog .select option,
     -webkit-backdrop-filter: none !important;
     transform: none !important;
     filter: none !important;
+    pointer-events: none;
   }
   .brand-name{ display:none; }
   .nav{ flex-wrap:nowrap; }
+  .brand,
+  .nav,
+  .nav *{
+    pointer-events: auto;
+  }
 
   /* ✅ 모바일 하단 고정 (이 규칙만 존재) */
   .top-player{
@@ -853,3 +860,16 @@ dialog .select option,
   .tp-title, .tp-artist{ max-width: 52vw; }
   .scroll-top-btn{ right:14px; bottom:14px; }
 }
+
+    /* ✅🆕 Sortable 드래그 UI 제어 */
+    .qm-sort-ghost{
+      opacity: 0 !important;          /* 원래 위치는 비어있는 것처럼 */
+    }
+
+    .qm-sort-fallback{
+      opacity: 1 !important;          /* 마우스를 따라오는 클론은 불투명 */
+    }
+    .qm-cover:not([src]),
+    .qm-cover[src=""] {
+      display: none;
+    }
