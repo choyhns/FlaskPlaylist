@@ -39,8 +39,3 @@ python app.py
 - 플레이리스트 공개/비공개 토글
 - 공개 플레이리스트 공유 페이지
 - 플레이리스트 상세에서 YouTube 검색 링크 제공
-
-## 7) Cloudtype 배포 힌트
-- `requirements.txt`, `Procfile` 포함
-- 시작 명령 예: `gunicorn app:app`
-- 환경변수(.env 내용)를 Cloudtype 환경 변수로 등록
