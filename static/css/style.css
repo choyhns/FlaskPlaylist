@@ -466,7 +466,7 @@ dialog .select option,
   align-items:center;
   gap:10px;
 
-  width: min(720px, calc(100vw - 320px)); /* 좌우(brand/nav) 공간 감안 */
+  width: min(640px, calc(100vw - 400px)); /* 좌우(brand/nav) 공간 감안 */
   min-width: 320px;
 
   padding:6px 10px;
@@ -806,14 +806,13 @@ dialog .select option,
   /* ✅ 모바일 하단 고정 (이 규칙만 존재) */
   .top-player{
     position: fixed;
-    left: 10px;
+    left: 50%;
     right: 10px;
     bottom: 10px;
     top: auto;
 
     z-index: 9999;
 
-    width: auto;
     max-width: none;
     min-width: 0;
     flex: none;
@@ -825,6 +824,10 @@ dialog .select option,
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 14px 40px rgba(0,0,0,.45);
+  }
+
+  .tp-queue-btn{
+    width:28px; height:28px;
   }
 
   /* 모바일은 간단 UI */
@@ -853,6 +856,32 @@ dialog .select option,
     gap:10px;
   }
   .qm-cover{ max-width:220px; }
+
+  .tp-btn{
+    position:relative;
+    display:inline-grid;
+    place-items:center;
+    width:36px;height:36px;
+    border-radius:999px;
+    border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.06);
+    cursor:pointer;
+    transition:background .2s, box-shadow .2s, border-color .2s, transform .06s;
+  }
+  .tp-btn:disabled{ opacity:.5; cursor:not-allowed; }
+  .tp-btn:not(:disabled):hover{ background:rgba(255,255,255,.12); }
+  .tp-btn:focus-visible{ outline:2px solid rgba(255,255,255,.45); outline-offset:2px; }
+  .tp-btn .icon{ width:16px; height:16px; fill:currentColor; pointer-events:none; }
+  .tp-btn .icon-pause{ display:none; }
+  .tp-btn.is-playing{
+    background:rgba(67,201,95,.18);
+    border-color:rgba(67,201,95,.45);
+    box-shadow:0 0 0 2px rgba(67,201,95,.12), 0 0 18px rgba(67,201,95,.35);
+    color:#9bf0b1;
+  }
+  .tp-btn.is-playing .icon-play{ display:none; }
+  .tp-btn.is-playing .icon-pause{ display:block; }
+  .tp-btn:not(:disabled):active{ transform:scale(.96); }
 }
 
 @media (max-width: 420px){
@@ -873,3 +902,54 @@ dialog .select option,
     .qm-cover[src=""] {
       display: none;
     }
+
+/* ===== kebab menu (⋯) ===== */ 
+.menu{ position:relative; } 
+
+.icon-btn{ 
+  width:36px; 
+  height:36px; 
+  display:grid; 
+  place-items:center;
+  border-radius:12px; background: 
+  rgba(255,255,255,.04); 
+  border:1px solid var(--line); 
+  color: var(--text);
+  cursor:pointer; user-select:none; 
+}
+
+.icon-btn:hover{ 
+  background: rgba(255,255,255,.07); 
+}
+
+.menu > summary{ list-style:none; } 
+.menu > summary::-webkit-details-marker{ display:none; } 
+.menu-panel{ 
+  position:absolute; 
+  right:0; top:44px; 
+  min-width: 220px; 
+  padding:6px; 
+  border-radius:14px; 
+  border:1px solid var(--line); 
+  background: rgba(17,24,42,.96); 
+  box-shadow: 0 14px 30px rgba(0,0,0,.35); 
+  z-index: 50; } .menu-panel form{ margin:0; 
+} 
+
+.menu-item{ 
+  width:100%; 
+  text-align:left; 
+  padding:10px 12px; 
+  border-radius:12px; 
+  border:0; 
+  background: transparent; 
+  color: var(--text); 
+  cursor:pointer; 
+  font-weight:700; 
+} 
+
+.menu-item:hover{ background: rgba(255,255,255,.06); } 
+
+.menu-item.danger{ color:#ffd6df; } 
+
+.menu-item.danger:hover{ background: rgba(255,92,122,.14); }
